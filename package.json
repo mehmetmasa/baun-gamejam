@@ -1,0 +1,45 @@
+{
+  "name": "jam-adasi",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node --watch --import tsx server/index.ts",
+    "start": "node --import tsx server/index.ts",
+    "check": "tsc --noEmit",
+    "test": "NODE_ENV=test node --import tsx --test tests/*.test.ts",
+    "test:e2e": "NODE_ENV=test node --import tsx --test --test-concurrency=2 tests/*.e2e.* tests/*.browser.ts",
+    "test:performance": "NODE_ENV=test node --import tsx scripts/performance.ts",
+    "backup": "node --import tsx scripts/backup.ts",
+    "restore": "node --import tsx scripts/restore.ts"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "file-type": "^21.3.4",
+    "helmet": "^9.0.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^11.4.1",
+    "pdf-lib": "^1.17.1",
+    "pdfkit": "^0.22.0",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.18",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^22.20.8",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pdfkit": "^0.17.7",
+    "@types/qrcode": "^1.5.6",
+    "@types/supertest": "^7.2.1",
+    "playwright-core": "^1.66.1",
+    "supertest": "^7.3.2",
+    "typescript": "^5.9.3"
+  }
+}
