@@ -1,0 +1,93 @@
+/* Arşivdeki kısa oyunların kendi sahnesi */
+dialog.ada-play {
+  position: fixed;
+  inset: 0;
+  width: min(880px, 95vw, max(490px, (100dvh - 193px) * 1.73));
+  max-width: 95vw;
+  height: fit-content;
+  max-height: 95dvh;
+  margin: auto;
+  color: var(--ink);
+  background: var(--paper);
+  padding: 0;
+  border: 1px solid var(--paper);
+  border-radius: 22px;
+  box-shadow: 0 25px 96px #01193177;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ada-play::backdrop {background: #04223bcb; backdrop-filter: blur(5px);}
+.ada-play .ap-head,.ada-play .ap-help,.ada-play .ap-controls,
+.ada-play .ap-score,.ada-play .ap-lives,.ada-play .ap-rule { display:flex; align-items:center; }
+.ada-play .ap-head {
+  padding: 15px clamp(12px, 2.6vw, 26px);
+  justify-content: space-between;
+  gap: 8px;
+}
+.ada-play .ap-head h2 {font:700 clamp(20px, 3.3vw, 33px)/1.1 var(--font-ui); margin:0;color:var(--ink); letter-spacing:-.035em;}
+.ada-play .ap-head p {font-size:12px; color:var(--muted);font-weight:600;margin:3px 0 0;}
+.ada-play .ap-controls {gap:6px}
+.ada-play .ap-controls button {
+  background:var(--card); color:var(--ink);border:1px solid var(--line);
+  padding:0; border-radius:50%; width:40px; height:40px;display:grid; place-items:center; cursor:pointer;
+}
+.ada-play .ap-controls button:hover {background:var(--sun)}
+.ada-play [hidden] {display:none!important}
+.ada-play .ap-stage {
+  position:relative; width:100%; aspect-ratio:900 / 520; isolation:isolate;
+  overflow:hidden; background: var(--ink); color:var(--paper);
+}
+.ada-play .ap-stage canvas,.ada-play .ap-intro,.ada-play .ap-intro img {
+  width:100%;height:100%;position:absolute; inset:0; display:block;
+}
+.ada-play .ap-stage canvas { touch-action:none; user-select:none; cursor:crosshair; }
+.ada-play .ap-stage::after {content:"";position:absolute;inset:0;background-image:url("../assets/paper.svg");pointer-events:none;}
+.ada-play .ap-stage canvas:focus-visible { outline:3px solid var(--sun);outline-offset:-3px }
+.ada-play .ap-intro img { object-fit:cover; z-index:-2; }
+.ada-play .ap-intro {
+  display:flex; flex-direction:column; align-items:center;justify-content:center;
+  gap:clamp(12px,2.3vw,24px);background:#0723417a;isolation:isolate;
+}
+.ada-play .ap-intro:has(img:not([hidden])) { justify-content:end;padding-bottom:5%; }
+.ada-play .ap-intro:has(img:not([hidden])):before {
+  content:""; position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(0deg,#072847e0,transparent 65%);
+}
+.ada-play .ap-intro h3 {
+  font: 700 clamp(23px, 4.3vw, 47px)/1.06 var(--font-ui);
+  text-align:center;letter-spacing:-.025em;color:var(--card);text-shadow:0 2px 7px #09244287;
+  max-width:90%;margin:0;
+}
+.ada-play .ap-intro .btn { font-size:clamp(13px,1.5vw,16px); min-height:44px; padding:.7em 1.4em }
+.ada-play .ap-help {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:15px;
+  padding:17px clamp(14px, 2.7vw, 28px);font-size:clamp(13px,1.45vw,15px);
+}
+.ada-play .ap-rule {gap:12px;line-height:1.45;color:var(--muted)}
+.ada-play .ap-rule svg {color:var(--ink);flex-shrink:0}
+.ada-play .ap-rule p {margin:0}
+.ada-play .ap-score {gap:15px;font-size:18px;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ada-play .ap-lives {color:var(--rust);gap:3px}
+.ada-play .ap-lives .filled {fill:currentColor}
+.ada-play .ap-lives .empty {opacity:.24}
+@media(max-width:570px){
+  .ada-play .ap-help {grid-template-columns:1fr;gap:9px;padding-block:13px}
+  .ada-play .ap-rule {gap:8px}
+  .ada-play .ap-score {order:-1; justify-content:space-between;font-size:16px;}
+  .ada-play .ap-head p {font-size:11px}
+  .ada-play .ap-controls button {width:36px;height:36px}
+  .ada-play .ap-controls {gap:4px}
+  .ada-play .ap-head h2 {font-size:clamp(18px,5.5vw,26px)}
+}
+@media(max-height:470px) and (orientation:landscape){
+  dialog.ada-play {width:min(94vw, 124dvh)}
+  .ada-play .ap-head {padding:4px 12px}
+  .ada-play .ap-head p,.ada-play .ap-rule {display:none}
+  .ada-play .ap-head h2 {font-size:19px}
+  .ada-play .ap-controls button {width:32px;height:32px}
+  .ada-play .ap-help {padding:3px 14px;display:block}
+  .ada-play .ap-score {justify-content:space-between;font-size:14px}
+  .ada-play:has(.ap-intro:not([hidden])) .ap-score {display:none}
+  .ada-play:has(.ap-intro:not([hidden])) .ap-rule {display:flex;font-size:12px}
+  .ada-play .ap-rule p {line-height:1.22}
+}

@@ -1,0 +1,74 @@
+/* Returning applicants and sample accounts */
+.ac-login,.ac-settings,.ac-board{display:grid;align-items:start;gap:clamp(28px,4vw,60px);grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr)}
+.ac-login{grid-template-columns:minmax(315px,.85fr) minmax(0,1.18fr)}
+.ac-login .stack{gap:16px}
+.ac-login .field{margin-top:5px}
+.ac-login .fine{font-size:var(--meta)}
+.ac-login .arrow{justify-self:start}
+.ac-login #ac-error{color:var(--rust)}
+.ac-login [aria-invalid=true]{border-color:var(--rust)}
+.ac-login.roles-first{grid-template-columns:minmax(0,1.18fr) minmax(315px,.85fr)}
+.ac-demo>p{margin-top:10px}
+.ac-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;margin:24px 0}
+.ac-choice{display:flex;gap:12px;align-items:center;text-align:left;padding:17px 4px;border-top:1px solid var(--line);transition:background .16s}
+.ac-choice.ac-expected{background:var(--highlight)}
+.ac-choice:hover,.ac-jump:hover{background:var(--sand)}
+.ac-choice.ac-expected:hover{background:var(--sun)}
+.ac-choice>span:not(.ac-invite){flex:1;min-width:0}
+.ac-choice strong,.ac-jump{font-size:var(--body);font-weight:700;letter-spacing:-.02em}
+.ac-choice small,.ac-jump small,.ac-pass-id small{display:block;color:var(--muted);font-size:var(--meta);font-weight:500;line-height:1.35;letter-spacing:normal}
+.ac-choice small{margin-top:5px}
+.ac-choice img,.ac-invite{display:grid;place-items:center;flex:none;width:46px;aspect-ratio:1;border-radius:50%;background:var(--highlight)}
+.ac-choice>.ico,.ac-jump>.ico:last-child{color:var(--muted)}
+
+/* One immediate action, followed by progress links and recent announcements. */
+.ac-board{grid-template-rows:auto 1fr auto;row-gap:36px}
+.ac-board>*{min-width:0}
+.ac-next h2{margin-block:12px;overflow-wrap:anywhere}
+.ac-next p{max-width:55ch;color:var(--muted)}
+.ac-next .row{margin-top:22px;gap:10px 24px}
+.ac-next .arrow,.ac-news .arrow,.ac-all a,.ac-login .arrow,.ac-settings .arrow{font-size:var(--label);min-height:44px}
+.ac-shortcuts{grid-row:1/3;grid-column:2}
+.ac-shortcuts h2,.ac-news h2{font-size:clamp(1.375rem,2vw,1.625rem)}
+.ac-shortcuts nav,.ac-news .news-list{margin-top:16px;border-top:1px solid var(--line)}
+.ac-jump{display:flex;align-items:center;gap:12px;min-height:56px;padding:13px 4px;border-bottom:1px solid var(--line);transition:background .16s}
+.ac-jump span{margin-right:auto;line-height:1.35}
+.ac-jump small{text-align:right}
+.ac-news .news-row{gap:16px;padding:16px 0;border-bottom:1px solid var(--line)}
+.ac-news .news-row img{width:88px;border-radius:8px;aspect-ratio:1.34;border:0;box-shadow:none;transform:none}
+.ac-news .news-row h3{font-size:1.125rem}
+.ac-news p{margin-block:15px 3px}
+.ac-all{grid-column:1/-1;padding-top:14px;border-top:1px solid var(--line)}
+.ac-all .row{column-gap:24px}
+.ac-pass-id,.ac-pass-bottom{display:flex;align-items:center;gap:18px}
+.ac-pass-id img{border-radius:50%;width:64px;flex-shrink:0}
+.ac-pass-id h2{margin-top:5px;font-size:var(--item-title);overflow-wrap:anywhere}
+.ac-pass-bottom{justify-content:space-between;margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.ac-pass-bottom .ada-stamp{flex:none;width:80px;color:var(--ink)}
+.ac-pass-bottom p{font-size:var(--meta);line-height:1.45;margin-top:4px;color:var(--muted)}
+.ac-settings{grid-template-columns:minmax(300px,1fr) minmax(0,1.8fr)}
+.ac-settings [data-logout]{margin-top:14px}
+.ac-settings .grid2{grid-template-columns:1fr}
+@media(min-width:881px) and (max-width:1050px){
+ .ac-roles{grid-template-columns:1fr;margin-block:16px}
+ .ac-choice{padding-block:10px}
+ .ac-choice img,.ac-invite{width:40px}
+}
+@media(max-width:880px){
+ .ac-login,.ac-login.roles-first,.ac-board,.ac-settings{grid-template-columns:minmax(0,1fr);max-width:610px;grid-template-rows:auto}
+ .ac-shortcuts,.ac-all{grid-column:1;grid-row:auto}
+ .ac-settings>form{order:-1}
+}
+@media(max-width:590px){
+ .ac-roles{grid-template-columns:minmax(0,1fr);margin:18px 0}
+ .ac-choice{padding:12px 4px}
+ .ac-choice img,.ac-invite{width:42px}
+ .ac-news .news-row img{width:66px}
+ .ac-news .news-row{gap:11px}
+ .ac-news .news-row h3{font-size:var(--body)}
+ .ac-jump{gap:8px;font-size:var(--label);padding-inline:0}
+ .ac-jump small{font-size:.8125rem;max-width:42%}
+ .ac-all{gap:0}
+ .ac-board{row-gap:30px}
+ .ac-next .row{gap:7px 17px}
+}

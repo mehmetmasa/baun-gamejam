@@ -1,0 +1,212 @@
+/* Başvuru formu ve durum takibi */
+.ap-page {
+  --ap-gap: clamp(21px, 3.15vw, 44px);
+  --ap-inset: clamp(22px, 3vw, 40px);
+}
+.ap-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.94fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: var(--ap-gap);
+}
+.ap-layout > *, .ap-page .field, .ap-page .field > * { min-width: 0 }
+.ap-page .ap-form { padding: 0; scroll-margin-top: 24px; outline: none }
+.ap-steps {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  margin: 0;
+  padding: 24px var(--ap-inset);
+  border-bottom: 0;
+  background: var(--sand);
+  border-radius: 12px 12px 0 0;
+}
+.ap-steps li { display: flex; align-items: center }
+.ap-steps li:not(:last-child) { flex: 1 }
+.ap-steps li:not(:last-child)::after {
+  content: "";
+  flex: 1;
+  margin: 0 clamp(6px, 1vw, 16px);
+  height: 1px;
+  background: var(--line);
+}
+.ap-steps li.done::after { background: var(--ink); height: 1px }
+.ap-steps button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0;
+  font-weight: 700;
+  font-size: .92rem;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  opacity: 1;
+}
+.ap-steps button:disabled { cursor: default }
+.ap-steps span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background:var(--card);
+  font-variant-numeric: tabular-nums;
+  border-radius: 50%;
+}
+.ap-steps .done button { color: var(--ink) }
+.ap-steps .done span { background: var(--ink); color: var(--card); border-color: transparent }
+.ap-steps li[aria-current] button { color: var(--ink) }
+.ap-steps li[aria-current] span { background: var(--sun); color: var(--ink) }
+.ap-page h2, .ap-track legend { font: 700 clamp(1.6rem, 2.45vw, 2.15rem)/1.2 var(--font-ui); letter-spacing: -.035em }
+.ap-page .arrow, .ap-summary .arrow { color: var(--ink); font-size: .91rem }
+.ap-page .arrow:hover, .ap-summary .arrow:hover { text-decoration: underline; text-underline-offset: .21em }
+.ap-heading, .ap-actions, .ap-below {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ap-formbody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: calc(var(--ap-inset) * .82) var(--ap-inset) 0;
+  gap: 22px;
+}
+.ap-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px }
+.ap-wide { grid-column: 1 / -1 }
+.ap-file { display: grid; gap: 7px; min-width: 0; font-weight: 700; font-size: .93rem }
+.ap-upload {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  border: 0;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+  padding: 17px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ap-upload:focus-within { box-shadow:inset 0 -2px var(--ink); background:var(--sand) }
+.ap-upload:hover { background:var(--sand) }
+.ap-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100% }
+.ap-upload small { margin-left: auto; color: var(--muted); font-weight: 500; flex-shrink: 0 }
+.ap-file [role=alert] { color: var(--rust) }
+.ap-local, .ap-below > span { display: flex; align-items: center; gap: 8px }
+.ap-local { align-items: flex-start; line-height: 1.45 }
+.ap-local svg { margin-top: 2px }
+.ap-page svg { flex-shrink: 0 }
+.ap-actions {
+  margin: 24px var(--ap-inset) 0;
+  padding: 22px 0 26px;
+  border-top: 1px solid var(--line);
+}
+.ap-actions [data-ap=save] { color: var(--muted) }
+.ap-below { margin: 14px 6px 0; color: var(--teal); font-size: .87rem }
+.ap-below[hidden] { display: none }
+.ap-track { padding: 0; border: 0; margin: 0; min-width: 0 }
+.ap-track legend { padding: 0 }
+.ap-track p { margin: 10px 0 19px; line-height: 1.55 }
+.ap-track label {
+  cursor:pointer; display:flex; flex-direction:column; gap:4px; align-items:flex-start;
+  position:relative; isolation:isolate; padding:14px 21px 21px; border:0;
+  background:var(--paper); border-radius:9px;
+  transition:background-color .2s;
+}
+.ap-track .ap-prop { width:auto; height:clamp(84px,8.5vw,120px); margin:0 0 3px; mix-blend-mode:multiply; object-fit:contain }
+.ap-track .ap-choice-text{display:grid;gap:4px}
+.ap-track .ap-choice-text strong{font:700 clamp(1.22rem,1.9vw,1.55rem)/1.12 var(--font-ui);letter-spacing:-.02em}
+.ap-track .ap-choice-text span{font-size:.92rem;line-height:1.4;color:var(--muted)}
+.ap-track input {position:absolute;width:1px;height:1px;left:45%;top:50%;opacity:0}
+.ap-confirm input{width:19px;height:19px;margin:0;accent-color:var(--ink);flex-shrink:0}
+.ap-check{position:absolute;top:17px;right:17px;background:var(--card);border-radius:50%;width:23px;height:23px;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--line);color:transparent}
+.ap-check .ico{stroke-width:3}
+.ap-track label:has(input:checked){background-color:var(--highlight)}
+.ap-track label:has(input:checked) .ap-check{background:var(--ink);color:var(--card);box-shadow:none}
+.ap-track label:has(input:checked) .ap-choice-text span{color:var(--ink)}
+.ap-track label:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:3px}
+@media (hover:hover){.ap-track label:hover:not(:has(input:checked)){background-color:var(--sand)}}
+.ap-formbody .ap-motivation {gap:10px}
+.ap-motivation textarea{line-height:1.65;min-height:132px;padding:14px 16px}
+.ap-counter { justify-self: end; font-weight: 400 }
+.ap-confirm { display: flex; align-items: flex-start; gap: 11px; line-height: 1.55; cursor: pointer; font-size: .96rem }
+.ap-confirm input { margin-top: 3px }
+.ap-summary { display: grid; gap: 11px; overflow-wrap: anywhere }
+.ap-summary dl { margin: 0; padding: 17px 0; border-block: 1px solid var(--line); font-size: .94rem }
+.ap-summary dl + div { margin-top: 11px }
+.ap-summary dl > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 15px; line-height: 1.55 }
+.ap-summary dl > div + div { margin-top: 7px }
+.ap-summary dt { color: var(--muted) }
+.ap-summary dd { margin: 0; font-weight: 500 }
+.ap-info { padding-block: 20px; min-width: 0 }
+.ap-info h3 { font-size: var(--item-title) }
+.ap-info dl { margin: 18px 0 8px; overflow-wrap: anywhere }
+.ap-info dl div { padding: 13px 0; border-top: 1px solid var(--line) }
+.ap-info dt { color: var(--muted); font-size: var(--meta) }
+.ap-info dd { margin-top: 2px; font-size: var(--body); font-weight: 600 }
+.ap-info .arrow,.ap-heading button,.ap-summary button,.ap-below button,.ap-actions .arrow { min-height: 44px }
+.ap-result { align-self: start; display: flex; flex-direction: column; gap: 24px; justify-content: center }
+.ap-page .ap-result { padding: var(--ap-inset) }
+.ap-result .badge { display: inline-flex; align-items: center; gap: 7px }
+.ap-letter .eyebrow { margin-bottom: 8px; overflow-wrap: anywhere }
+.ap-letter h2 { font-size: clamp(1.96rem, 3.3vw, 3rem); margin-bottom: 14px; text-wrap: balance }
+.ap-letter .lead { line-height: 1.63; max-width: 54ch }
+.ap-time { display: flex; gap: 10px; align-items: center; color: var(--ink) }
+.ap-time strong { display: inline-block; margin-left: 4px }
+.ap-reply { margin-top: auto; border-top: 1px solid var(--line); padding-top: 24px }
+.ap-demo { margin-top: 20px; font-size: var(--meta); color: var(--muted) }
+.ap-demo summary { font-weight:600; padding-block:12px; width:fit-content }
+.ap-demo p { margin-bottom:8px }
+.ap-demo label { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; font-weight: 700 }
+.ap-demo select { font: inherit; color: var(--ink); background:var(--sand); border: 0; border-radius: 8px; padding: 8px; width:auto; min-height:44px; max-width: 100% }
+@media (max-width: 1000px) {
+  .ap-steps button { flex-direction: column; gap: 6px; font-size: .82rem }
+  .ap-steps li:not(:last-child)::after { transform: translateY(-12px) }
+  .ap-track label { padding: 15px }
+  .ap-actions .btn { margin-left: auto }
+}
+@media (max-width: 860px) {
+  .ap-layout { grid-template-columns: minmax(0, 1fr) }
+  .ap-page { max-width: 680px }
+  .ap-steps button { flex-direction: row; gap: 8px }
+  .ap-steps li:not(:last-child)::after { transform: none }
+}
+@media (max-width: 575px) {
+  .ap-fields { grid-template-columns: minmax(0, 1fr) }
+  .ap-steps { padding-block: 17px }
+  .ap-steps button { flex-direction: column; font-size: .78rem; gap: 6px; white-space:nowrap; }
+  .ap-steps li:not(:last-child)::after { transform: translateY(-11px); margin: 0 4px }
+  .ap-steps span { width: 29px; height: 29px }
+  .ap-page .ap-formbody { gap: 18px; padding-top: 22px }
+  .ap-heading { gap: 3px }
+  .ap-upload { padding: 14px 10px; flex-wrap: wrap }
+  .ap-upload [data-doc] { flex: 1; min-width: 70px }
+  .ap-upload small { font-size: .74rem }
+  .ap-actions { padding: 18px 0 21px }
+  .ap-actions .btn, .ap-reply .btn { width: 100% }
+  .ap-actions [data-ap=save]:first-child { margin-inline: auto }
+  .ap-info { padding-top: 8px }
+  .ap-summary dl > div { grid-template-columns: minmax(0, 1fr); gap: 1px }
+  .ap-summary dt { font-size: .81rem }
+  .ap-summary dl > div + div { margin-top: 12px }
+  .ap-letter .lead { font-size: 1rem }
+  .ap-time strong { display: block; margin: 0 }
+  .ap-result { gap: 19px }
+  .ap-page { --ap-inset: 16px }
+ .ap-track .ap-fields{gap:11px}
+ .ap-track label{display:grid;grid-template-columns:24% 1fr;gap:9px;align-items:center;padding:11px 12px 11px 8px}
+ .ap-track .ap-prop{width:100%;height:auto;max-height:88px;margin:0}
+ .ap-track .ap-choice-text strong{font-size:clamp(1.03rem,4.8vw,1.29rem);padding-right:21px}
+ .ap-track .ap-choice-text span{font-size:.86rem}
+ .ap-check{top:11px;right:10px;width:20px;height:20px}
+ .ap-check svg{width:14px}
+ .ap-track p{margin-block:6px 15px;font-size:.95rem}
+ .ap-steps button{min-height:44px}
+ .ap-heading .arrow{font-size:.83rem}
+ .ap-actions{row-gap:16px}
+ .ap-motivation textarea{padding:10px 13px}
+}
