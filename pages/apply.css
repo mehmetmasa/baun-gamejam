@@ -95,7 +95,15 @@
 .ap-upload:hover { background:var(--sand) }
 .ap-upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100% }
 .ap-upload small { margin-left: auto; color: var(--muted); font-weight: 500; flex-shrink: 0 }
-.ap-file [role=alert] { color: var(--rust) }
+.ap-file [role=alert], .ap-error { color: var(--rust); font-size: var(--label); font-weight: 600 }
+.ap-form .ap-error { margin: 20px var(--ap-inset) 0 }
+.ap-file progress { width: 100%; accent-color: var(--teal) }
+.ap-file [data-document]:empty { display: none }
+.ap-file [data-doc] { min-width: 0 }
+.ap-file [data-document] { color: var(--teal) }
+.ap-form[aria-busy=true] .ap-actions { opacity: .6; cursor: progress }
+.ap-form [readonly] { color: var(--muted) }
+.ap-form select { text-overflow: ellipsis }
 .ap-local, .ap-below > span { display: flex; align-items: center; gap: 8px }
 .ap-local { align-items: flex-start; line-height: 1.45 }
 .ap-local svg { margin-top: 2px }
@@ -158,11 +166,25 @@
 .ap-time { display: flex; gap: 10px; align-items: center; color: var(--ink) }
 .ap-time strong { display: inline-block; margin-left: 4px }
 .ap-reply { margin-top: auto; border-top: 1px solid var(--line); padding-top: 24px }
-.ap-demo { margin-top: 20px; font-size: var(--meta); color: var(--muted) }
-.ap-demo summary { font-weight:600; padding-block:12px; width:fit-content }
-.ap-demo p { margin-bottom:8px }
-.ap-demo label { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; font-weight: 700 }
-.ap-demo select { font: inherit; color: var(--ink); background:var(--sand); border: 0; border-radius: 8px; padding: 8px; width:auto; min-height:44px; max-width: 100% }
+.ap-harbor {
+  margin: calc(-1 * var(--ap-inset)) calc(-1 * var(--ap-inset)) 0;
+  width: calc(100% + 2 * var(--ap-inset));
+  max-width: none;
+  height: clamp(140px, 17vw, 212px);
+  object-fit: cover;
+  border-radius: 13px 13px 0 0;
+}
+.ap-harbor + h2 + .lead { margin-top: -12px }
+.ap-checklist {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 24px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.ap-checklist li { display: flex; align-items: flex-start; gap: 12px; font-weight: 500 }
+.ap-checklist .ico { color: var(--teal); margin-top: 2px }
 @media (max-width: 1000px) {
   .ap-steps button { flex-direction: column; gap: 6px; font-size: .82rem }
   .ap-steps li:not(:last-child)::after { transform: translateY(-12px) }

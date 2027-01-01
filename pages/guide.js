@@ -1,43 +1,51 @@
-import { banner, esc, icon, read, stamp, edge, registration, keepView, viewState } from '../core.js'
+import { banner, esc, icon, stamp, registration, keepView, viewState } from '../core.js'
+import { api, session, download } from '../client.js'
 
-const settings = () => {
-  const e = read('eventSettings', {})
-  const event = read('adminEvents', []).find(x => x.id === '2027')
-  const start = new Date((e.start || '2027-05-10') + 'T12:00')
-  const end = new Date((e.end || '2027-05-16') + 'T12:00')
-  const deadline = new Date((e.deadline || '2027-04-25').slice(0,10) + 'T12:00')
-  const jam = new Date(end)
-  jam.setDate(jam.getDate() - 2)
+const timeZone = 'Europe/Istanbul'
+const day = (d, full = false) => d.toLocaleDateString('tr-TR', { timeZone, day:'numeric', month:'long', year:full ? 'numeric' : undefined })
+const when = d => day(d) + ' · ' + d.toLocaleTimeString('tr-TR', {timeZone, hour:'2-digit', minute:'2-digit'})
+const range = (a, b, full = false) => new Intl.DateTimeFormat('tr-TR',{
+  timeZone, day:'numeric', month:'long', year:full ? 'numeric' : undefined
+}).formatRange(a,b)
+const atNoon = date => new Date(date+'T12:00:00+03:00')
+export function guideSettings() {
+  const { event, config } = session
   return {
-    start, end, deadline, jam, title: e.name || 'Jam Adası',
-    art: ['degirmen','yelken','iskele','amfi','atolye','liman'].includes(e.art) ? e.art : 'degirmen',
-    place: e.place || event?.place || 'Çağış Kampüsü, Balıkesir',
-    quota: Number(e.quota) || 80, reply: Number(read('replyHours',72)) || 72, rules:e.rules
+    ...config,
+    start:atNoon(event.start), end:atNoon(event.end), deadline:atNoon(event.deadline),
+    jam:new Date(config.jamStart), jamEnd:new Date(config.jamEnd),
+    title:event.name, place:event.place, art:config.cover,
+    quota:config.quotaProgrammer + config.quotaDesigner, reply:config.replyHours
   }
 }
-const day = (d, full = false) => d.toLocaleDateString('tr-TR', { day:'numeric', month:'long', year:full ? 'numeric' : undefined })
-const range = (a, b, full = false) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()
-  ? a.getDate() + '–' + day(b, full) : day(a, full) + ' – ' + day(b, full)
 const link = (path, label, cls='arrow') => `<a class="${cls}" href="#/${path}">${label} ${icon('arrow-right', 18)}</a>`
-const crew = [
-  [5, 'Selin Acar', 'Eğitmen'], [6, 'Can Eren', 'Yardımcı eğitmen'],
-  [7, 'Nehir Kurt', 'Jüri üyesi'], [8, 'Okan Demir', 'Organizatör']
-]
+let staff = [], sponsors = []
+export async function load(route) {
+  if(route !== 'kamp') return
+  const {id, state} = session.event
+  const [roster, partners] = await Promise.all([
+    state === 'draft' ? {staff:[]} : api('/events/'+encodeURIComponent(id)+'/staff'),
+    api('/ops/sponsors')
+  ])
+  if (id !== session.event.id) return
+  staff = roster.staff
+  sponsors = partners.sponsors
+}
 
-function itinerary({ start, end, jam }) {
+function itinerary({ start, jam, jamEnd }) {
   return [
     [1, day(start), 'Kamp açılıyor', 'İskeleye varan kamp katılımcıları',
-      'Çantanı bırak, isim kartını al. Açılışta eğitmenlerle tanışıp hafta boyunca kullanacağın atölyeleri keşfet.'],
-    [2, range(start, jam), 'İlk sahneni kur', 'Çizim tabletinde oyun sahnesi hazırlayan bir öğrenci',
-      'Bir kıyı çiz, teknelere hareket ver, dalga seslerini ekle. Beş atölyenin sonunda elinde oynanabilir bir sahne olsun.'],
-    [4, day(jam), 'Takımınla tanış', 'Uzun bir sofranın etrafında buluşan katılımcılar',
-      'Programcılar ve tasarımcılar aynı masada buluşuyor. Kimin neyi denemek istediğini konuşun, görevleri paylaşın.'],
-    [3, day(jam) + ' · 16.00', '48 saat başlıyor', 'Gece birlikte çalışan ekip arkadaşları',
+      'Önce eğitmenlerle tanış, ardından programdan katılacağın oturumların saatlerini ve salonlarını kontrol et.'],
+    [2, 'Atölyeler', 'İlk sahneni kur', 'Çizim tabletinde oyun sahnesi hazırlayan bir öğrenci',
+      'Bir kıyı çiz, teknelere hareket ver, dalga seslerini ekle. Atölyede öğrendiklerini küçük bir sahnede dene.'],
+    [4, 'Takımlar', 'Ekibinle tanış', 'Uzun bir sofranın etrafında buluşan katılımcılar',
+      'Takımın belli olunca arkadaşlarının önerdiği kavramlara ve renklere göz at. Kimin neyi denemek istediğini konuşun, görevleri paylaşın.'],
+    [3, when(jam), 'Tema açıklanıyor', 'Gece birlikte çalışan ekip arkadaşları',
       'Tema açıklandığında süre başlar. Önce tek bir oyun mekaniği seçin. İlk sürüm çalışır çalışmaz başka bir takıma oynatın.'],
-    [5, day(end) + ' · 16.00', 'Söz oyuncularda', 'Amfide izleyicilere sunulan bir oyun',
-      'Teslim kapanmadan oyununuzu başka bir bilgisayarda açın ve kontrolleri açıklayın. Artık oynama sırası jüride.'],
-    [6, day(end) + ' · 19.00', 'Ödül töreni', 'Ödül töreninde kupayı kaldıran takım',
-      'Haftanın son buluşmasında jüri sonuçları açıklanıyor. Ekibinle birlikte sahnenin ve son alkışın tadını çıkar.']
+    [5, when(jamEnd), 'Teslim kapanıyor', 'Amfide izleyicilere sunulan bir oyun',
+      'Teslim kapanmadan oyununuzu başka bir bilgisayarda açın ve kontrolleri açıklayın. Jürinin oynayacağı sürümü kesinleştirin.'],
+    [6, 'Final', 'Sonuçlar ve ödüller', 'Ödül töreninde kupayı kaldıran takım',
+      'Jüri değerlendirmelerini tamamladıktan sonra açıklanan puanlara ve ödüllere sonuçlar sayfasından ulaşabilirsin.']
   ]
 }
 
@@ -63,6 +71,37 @@ function snapshot(stops, i) {
     </figcaption>`
 }
 
+function contributors(e) {
+  const groups = [
+    ['egitmen', 'Eğitmen', 'presentation'], ['yardimci', 'Yardımcı eğitmen', 'pencil-ruler'],
+    ['juri', 'Jüri', 'award'], ['organizator', 'Organizatör', 'compass']
+  ]
+  const hasContact = e.contact && !e.contact.toLowerCase().endsWith('.test')
+  const contact = hasContact
+    ? `<a class="arrow" href="mailto:${esc(e.contact)}">${icon('mail',18)} ${esc(e.contact)}</a>`
+    : link('duyurular','Duyuruları oku')
+  const roles = groups.map(([role,label,mark])=>{
+    const names = staff.filter(x=>x.role===role).map(x=>esc(x.name))
+    return names.length ? `<li><div class="gd-portrait">${icon(mark,30)}</div>
+      <h3>${label}</h3><span>${names.join(' · ')}</span></li>` : ''
+  }).join('')
+  const sponsor = ({url, logo, name, category}) => {
+    const title = /^https:\/\//i.test(url)
+      ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name)} ${icon('arrow-up-right',16)}</a>`
+      : esc(name)
+    return `<li>${logo ? `<img loading="lazy" src="${esc(download(logo))}" alt="">` : ''}
+      <h3>${title}</h3><span>${esc(category)}</span></li>`
+  }
+  return `${roles ? `<section class="wrap section gd-crew">
+    <div><p class="eyebrow">Kamp ekibi</p><h2>Kimler <em>var?${underline}</em></h2>${contact}</div>
+    <ul>${roles}</ul>
+  </section>` : hasContact ? `<section class="wrap section gd-crew"><h2>İletişim</h2>${contact}</section>` : ''}
+  ${sponsors.length ? `<section class="wrap section gd-crew gd-partners">
+    <div><p class="eyebrow">Destek verenler</p><h2>Sponsorlarımız</h2></div>
+    <ul>${sponsors.map(sponsor).join('')}</ul>
+  </section>` : ''}`
+}
+
 function camp(e) {
   const action = registration()
   const stops = itinerary(e)
@@ -70,24 +109,24 @@ function camp(e) {
     ['calendar','Kamp tarihleri', range(e.start, e.end, true)],
     ['lighthouse','Buluşma noktası', esc(e.place)],
     ['people','Kontenjan', e.quota + ' öğrenci'],
-    ['post','Son başvuru', day(e.deadline) + ' · 23.59']
+    ['post','Son başvuru', day(e.deadline, true) + ' · 23.59']
   ]
   const rules = [
-    ['notebook-pen','Bireysel başvur', 'Güncel transkriptini ekle. Programlama ve oyun tasarımı alanlarından birini seç. Adaylar kendi alanlarında değerlendirilir.'],
+    ['notebook-pen','Bireysel başvur', 'BAÜN öğrencisiysen üniversite e-postanı doğrula. Alanını seç ve güncel transkriptini en fazla 10 MB boyutunda bir PDF olarak ekle.'],
     ['mail-check','Davetini yanıtla', `Davet alırsan ${e.reply} saat içinde katılımını onayla. Boş kalan yerler sırayla yedek listedeki öğrencilere açılır.`],
     ['scan-line','Atölyelere katıl', 'Her oturumda eğitmenin paylaştığı kodla yoklamanı tamamla. Eğitim kayıtlarını katılımcı panelinde takip et.'],
-    ['flag','Takımınla teslim et', `Oyunu açıklanan temaya göre birlikte geliştirin. Oynanabilir sürümü ${day(e.end)} günü saat 16.00’dan önce teslim edin.`]
+    ['flag','Takımınla teslim et', `Oyunu açıklanan temaya göre birlikte geliştirin. Son teslim tarihi ${when(e.jamEnd)} (Türkiye saati).`]
   ]
   return `<div class="gd-camp">
     ${banner({art:e.art, title:'Kamp rehberi', eyebrow: esc(e.title) + ' · ' + e.start.getFullYear(),
-      description:'Balıkesir Üniversitesi Oyun Geliştirme Kampı’nda beş gün atölye, ardından takımınla 48 saatlik bir Game Jam seni bekliyor.',
-      actions:link(action.path,action.label,'btn sun') + '<a class="gd-sunlink" href="#/program">Programı gör</a>'})}
+      description:esc(e.description),
+      actions:link(action.path,action.label,'btn sun') + (action.path === 'program' ? '' : '<a class="gd-sunlink" href="#/program">Programı gör</a>')})}
     <div class="wrap">
       <dl class="gd-facts">${notes.map(([ico, label, val])=>`<div><dt>${drawing(ico)}${label}</dt><dd>${val}</dd></div>`).join('')}</dl>
       <section class="section gd-journey">
         <div class="gd-stops">
           <p class="eyebrow">Kamp günlüğü</p>
-          <h2>Adada <em>bir hafta${underline}</em></h2>
+          <h2>Adada <em>altı durak${underline}</em></h2>
           <div class="gd-rail" role="group" aria-label="Kamp günlüğünden bir durak seç">
             ${stops.map(([art,date,title], i)=>`<button type="button" data-gd-stop="${i}" aria-pressed="${!i}" aria-label="${i+1}. durak · ${title}, ${date}">
               <img src="assets/kare-${art}.webp" alt="" loading="lazy"><span>0${i+1}</span>
@@ -108,24 +147,16 @@ function camp(e) {
       </section>
     </div>
     <section class="gd-rules">
-      ${edge}
       <div class="wrap section">
       <div class="gd-intro"><p class="eyebrow">Başvurudan teslime</p><h2>Kamp kuralları</h2>
         <p>${esc(e.rules || 'İlk kez katılıyorsan bu dört adımı takip et.')}</p>
         ${link('sss','Sık sorulan sorular','btn sun small')}
-        <img class="gd-bay" src="assets/gece.webp" alt="" loading="lazy">
       </div>
       <div class="gd-list">${rules.map(([ico, title, body])=>`
         <article>${icon(ico, 26)}<h3>${title}</h3><p>${body}</p></article>`).join('')}
       </div>
-    </div>${edge}</section>
-    <section class="wrap section gd-crew">
-      <div><p class="eyebrow">Kamp ekibi</p><h2>Kimler <em>var?${underline}</em></h2>
-        ${link('program','Programı incele')}</div>
-      <ul>${crew.map(([id, name, role])=>`<li>
-        <div class="gd-portrait"><img src="assets/avatar-${id}.webp" alt="" loading="lazy"></div><h3>${name}</h3><span>${role}</span>
-      </li>`).join('')}</ul>
-    </section>
+    </div></section>
+    ${contributors(e)}
   </div>`
 }
 
@@ -134,28 +165,34 @@ const topics = [
   ['kamp', 'Kamp ve eğitim', 'Kamp'], ['jam', 'Game Jam', 'Jam'],
   ['hesap', 'Hesap ve belgeler', 'Hesap']
 ]
-export {settings as guideSettings, questions}
-function questions(e) {
-  return [
-    ['basvuru', 'Kampa kimler başvurabilir?', 'Aktif üniversite öğrencileri bireysel başvuru yapabilir. Öğrenci durumunu göstermek için güncel transkriptini PDF olarak ekle.', 'basvuru', 'Başvuru formunu aç'],
-    ['basvuru', 'Başvuru ne zaman bitiyor?', `Son başvuru ${day(e.deadline, true)} saat 23.59. Taslağı kaydetmek tek başına yeterli değil. Son adımda başvurunu onaylayıp gönder.`, 'basvuru', 'Başvuruya git'],
+export function questions(e) {
+  const { event } = session
+  const open = event.state === 'published' && event.phase === 'application' &&
+    Date.now() <= Date.parse(event.deadline+'T23:59:59.999+03:00')
+  const apply = open ? ['basvuru','Başvuru formunu aç'] : ['etkinlikler','Diğer etkinliklere bak']
+  const general = [
+    ['basvuru', 'Kampa kimler başvurabilir?', 'Yalnızca Balıkesir Üniversitesinde aktif öğrenci olanlar başvurabilir. Üniversite e-postanı doğrula ve güncel transkriptini PDF olarak yükle (en fazla 10 MB). Kamp ekibi öğrencilik durumunu belgenden kontrol eder. Sistem OBS’ye bağlanmaz.', ...apply],
+    ['basvuru', 'Başvuru ne zaman bitiyor?', `Son başvuru tarihi ${day(e.deadline, true)} saat 23.59 (Türkiye saati). ${open ? 'Son adımda başvurunu onaylayıp gönder. Ekip yalnızca gönderilmiş başvuruları inceler.' : 'Bu etkinlik şu anda başvuru almıyor.'}`, ...apply],
     ['basvuru', 'Programlama mı, oyun tasarımı mı seçmeliyim?', 'Hareket ve oyun mekaniklerini kodlamak istiyorsan programlamayı seç. Bölümleri, kuralları ve oyuncu deneyimini tasarlamak istiyorsan oyun tasarımı sana daha uygun olabilir. Tek alan seçebilirsin.'],
     ['basvuru', 'Portfolyo veya hazır bir takım gerekiyor mu?', 'Başvuru bireysel. Takımını kampta oluşturacaksın. Portfolyo bağlantısı isteğe bağlı. Önceki çalışmalarını ve bu kampta ne denemek istediğini motivasyon bölümünde anlatabilirsin.'],
-    ['basvuru', 'Başvurular nasıl değerlendiriliyor?', `Kampın kontenjanı ${e.quota} öğrenci. Öğrenci kaydın doğrulandıktan sonra motivasyonun, portfolyon ve deneyimin değerlendirilir. Programcılar ve tasarımcılar kendi alanlarında sıralanır.`, 'durum', 'Başvuru durumumu gör'],
+    ['basvuru', 'Başvurular nasıl değerlendiriliyor?', `Bu kampta ${e.quotaProgrammer} programcı ve ${e.quotaDesigner} tasarımcı için yer var. Organizatörler öğrenciliğini doğrulayıp başvurunu etkinliğin seçim ölçütlerine göre ayrı ayrı puanlar. Her alanın kendi sıralaması vardır.`, 'durum', 'Başvuru durumumu gör'],
     ['basvuru', 'Davetimi ne kadar sürede yanıtlamalıyım?', `Davetini aldıktan sonra ${e.reply} saat içinde başvuru durumunu aç ve katılımını onayla. Gelemeyeceksen aynı ekrandan daveti geri çevirebilirsin.`, 'durum', 'Davetimi görüntüle'],
-    ['basvuru', 'Yedek listedeyim. Sıra bana nasıl gelir?', 'Alanında yer açıldıkça sıradaki yedek öğrencilere davet gider. Yedek sıranı ve yeni davetini başvuru ekranından takip edebilirsin.', 'durum', 'Sıramı kontrol et'],
-    ['kamp', 'Kamp ne zaman ve nerede?', `Kamp ${range(e.start, e.end, true)} tarihlerinde yüz yüze düzenleniyor. Buluşma noktası ${e.place}. Oturumların saatlerini ve salonlarını programda bulabilirsin.`, 'program', 'Programı aç'],
-    ['kamp', 'Atölyelerde neler yapacağız?', 'Önce bir sahne kuracak, karakterini hareket ettirecek ve oyuna ses ekleyeceksin. Ardından bir bölüm tasarlayıp ilk oynanabilir sürümünü deneyeceksin.', 'kamp', 'Kamp rehberine git'],
+    ['basvuru', 'Yedek listedeyim. Sıra bana nasıl gelir?', 'Alanında yer açıldıkça sıradaki yedek öğrencilere davet gider. Yeni davetini başvuru ekranından takip edebilirsin.', 'durum', 'Başvuru durumumu gör'],
+    ['kamp', 'Kamp ne zaman ve nerede?', `Kamp tarihleri ${range(e.start, e.end, true)}. Buluşma noktası ${e.place}. Oturumların saatlerini ve salonlarını programda bulabilirsin.`, 'program', 'Programı aç'],
+    ['kamp', 'Atölyelerin içeriğini nerede görebilirim?', 'Programda merak ettiğin oturumu seç. Katılımcıysan eğitmenlerin paylaştığı materyallere eğitimler sayfasından ulaşabilirsin.', 'program', 'Atölyeleri incele'],
     ['kamp', 'Yoklamaya nasıl katılırım?', 'Katılımcı panelinden Yoklama sayfasını aç. Eğitmenin oturum sırasında gösterdiği güncel kodu kullan. Kaydının işlendiğini aynı ekranda kontrol edebilirsin.'],
     ['kamp', 'Salon veya saat değişikliği olursa nasıl öğrenirim?', 'Güncel programı ve organizatörün yayımladığı duyuruları kontrol et. Oturuma gitmeden önce son duyurulara göz at.', 'duyurular', 'Duyuruları oku'],
-    ['jam', 'Game Jam nedir? Tema ne zaman açıklanır?', `Game Jam, takımların ortak bir temadan yola çıkarak kısa sürede oyun geliştirdiği bir etkinlik. Tema ${day(e.jam)} saat 16.00’da açıklanır ve 48 saatlik süre başlar.`, 'program', 'Takvimi incele'],
-    ['jam', 'Oyunu nasıl teslim ederiz?', `Takım alanından teslim sayfasına geçin. Oyunun adını, açıklamasını, kontrollerini ve oynanabilir sürümünü ekleyin. Teslim ${day(e.end)} saat 16.00’da kapanır.`],
-    ['jam', 'Jüri hangi ölçütlere bakıyor?', 'Jüri her oyunu oynanış, özgünlük, temaya uyum ve sunum açısından değerlendirir. Ödül töreninde sonuçlar açıklanır.', 'sonuclar', 'Geçen yılın sonuçları'],
-    ['jam', 'Kampa katılmadan oyunları oynayabilir miyim?', 'Evet. Yayımlanan oyunları oyunlar sayfasından deneyebilirsin. Halk oylaması açıkken tek oy hakkın var. Onayladığın seçimi sonradan değiştiremezsin.', 'oyunlar', 'Oyunları keşfet'],
-    ['hesap', 'Parola olmadan nasıl giriş yaparım?', 'Giriş sayfasına başvuruda kullandığın e-posta adresini yaz. Adresine gelen oturum bağlantısını açarak giriş yapabilirsin.', 'giris', 'Giriş sayfasını aç'],
-    ['hesap', 'Katılım belgemi nereden alabilirim?', 'Kamp ekibi katılım kayıtlarını kontrol edip belgeleri yayımladığında katılımcı panelindeki Belgelerim bölümünden belgeni indirebilirsin.'],
+    ['jam', 'Game Jam nedir? Tema ne zaman açıklanır?', `Game Jam, takımların ortak bir temadan yola çıkarak kısa sürede oyun geliştirdiği bir etkinlik. Tema yarışmanın başında açıklanır. Başlangıç zamanı ${when(e.jam)} (Türkiye saati).`, 'jam', 'Yarışma sayfasına git'],
+    ['jam', 'Oyunu nasıl teslim ederiz?', `Takım alanından teslim sayfasına geçin. Oyunun adını, açıklamasını, kontrollerini ve oynanabilir sürümünü ekleyin. Jüriye sunacağınız sürümü kesinleştirin. Son teslim zamanı ${when(e.jamEnd)} (Türkiye saati).`],
+    ['jam', 'Jüri oyunları nasıl değerlendiriyor?', 'Jüri üyeleri etkinlik için belirlenen ölçütlere göre birbirinden bağımsız puan verir. Sonuçlar açıklandığında sıralamayı ve ödülleri inceleyebilirsin.', 'sonuclar', 'Sonuçlara git'],
+    ['jam', 'Kampa katılmadan oyunları oynayabilir miyim?', 'Evet. Organizatörlerin yayımladığı oyunları inceleyebilir, tarayıcı desteği olanları doğrudan oynayabilirsin.', 'oyunlar', 'Oyunları keşfet'],
+    ['hesap', 'Parolamı unuttum. Nasıl yenilerim?', 'Hesabında kullandığın e-posta adresiyle parola sıfırlama isteği gönder. E-postana gelen tek kullanımlık bağlantıyı süresi dolmadan aç ve yeni parolanı belirle.', 'giris/unuttum', 'Parolamı yenile'],
+    ['hesap', 'Katılım belgemi nereden alabilirim?', 'Etkinlik için belirlenen katılım ve devam koşullarını karşıladıysan belgen yayımlandığında Belgelerim bölümünden PDF olarak indirebilirsin.', 'belgeler', 'Belgelerime git'],
     ['hesap', 'Bir belgeyi nasıl doğrularım?', 'Belgenin üzerinde bulunan doğrulama kodunu sorgula. Sonuçta ad, etkinlik ve belge türünün elindeki belgeyle eşleştiğini kontrol et.', 'belge', 'Belge doğrula']
   ]
+  const custom = e.faq.map(({question,answer}) => ['kamp', question, answer])
+  const replaced = new Set(custom.map(([,title])=>fold(title)))
+  return [...custom, ...general.filter(([,title])=>!replaced.has(fold(title)))]
 }
 
 function faq(e, category) {
@@ -165,7 +202,7 @@ function faq(e, category) {
     <input type="search" aria-label="Sorularda ve yanıtlarda ara" placeholder="Başvuru, yoklama, teslim…" autocomplete="off">
   </label>`
   return `<div class="gd-faq">
-    ${banner({art:'kutuphane', eyebrow:'Ada danışması', title:'Sık sorulan sorular', actions:search})}
+    ${banner({eyebrow:esc(e.title), title:'Sık sorulan sorular', actions:search})}
     <div class="wrap section gd-faqbody">
       <aside>
         <h2 class="eyebrow">Konular</h2>
@@ -182,7 +219,7 @@ function faq(e, category) {
         </div>
         <div class="gd-questions">${items.map(([id,q,a,path,label])=>`
           <details data-category="${id}">
-            <summary>${q}${icon('plus',23)}</summary>
+            <summary>${esc(q)}${icon('plus',23)}</summary>
             <div><p>${esc(a)}</p>${path ? link(path,label) : ''}</div>
           </details>`).join('')}
         </div>
@@ -196,7 +233,7 @@ function faq(e, category) {
 }
 
 export function render(route, parts = []) {
-  const event = settings()
+  const event = guideSettings()
   return route === 'sss' ? faq(event, parts[1]) : camp(event)
 }
 
@@ -261,7 +298,7 @@ function mountFAQ(root) {
 export function mount(root, route) {
   if (route === 'sss') return mountFAQ(root)
   const book = root.querySelector('.gd-journey')
-  const stops = itinerary(settings())
+  const stops = itinerary(guideSettings())
   const buttons = [...book.querySelectorAll('[data-gd-stop]')]
   let current = 0
   function select(index) {

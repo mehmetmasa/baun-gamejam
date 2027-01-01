@@ -1,4 +1,4 @@
-import { icon } from '../core.js';
+import { esc, icon } from '../core.js';
 
 const games = {
   kiyi: {
@@ -23,7 +23,7 @@ const games = {
 const W=900,H=520, PI=Math.PI;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
-export function playGame(slug){
+export function playGame(slug,{team,edition}={}){
   const data=games[slug];
   if (!Object.hasOwn(games,slug)) return;
   document.querySelector('dialog.ada-play')?.close();
@@ -33,7 +33,7 @@ export function playGame(slug){
   modal.setAttribute('aria-describedby','ap-help');
   modal.innerHTML=`
     <div class="ap-head">
-      <div><h2 id="ap-title">${data.title}</h2><p>${data.team} · Jam Adası 2026</p></div>
+      <div><h2 id="ap-title">${data.title}</h2><p>${esc(team||data.team)} · ${esc(edition||'Jam Adası 2026')}</p></div>
       <div class="ap-controls">
         <button type="button" class="ap-pause" aria-label="Duraklat" hidden>${icon('pause',19)}</button>
         <button type="button" class="ap-close" aria-label="Oyunu kapat">${icon('x',22)}</button>

@@ -1,3 +1,4 @@
+import {session} from './client.js';
 import icons from './assets/icons.js';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
@@ -14,22 +15,25 @@ export function save(key, value) {
   } catch { memory.set(key,encoded ?? 'null'); toast('Tarayıcı şu an yalnızca bu sekmede kayıt tutabiliyor.') }
 }
 export const roles = {
-  aday:['Başvuru sahibi','Deniz Kaya',1,'durum','Başvurunu takip et'],
-  katilimci:['Katılımcı','Deniz Kaya',1,'panel','Kamp günlüğünü aç'],
-  egitmen:['Eğitmen','Selin Acar',5,'egitmen','Atölyeni yönet'],
-  juri:['Jüri','Nehir Kurt',7,'juri','Oyunları değerlendir'],
-  organizator:['Organizatör','Okan Demir',8,'yonetim','Kampı yönet'],
-  yonetici:['Sistem yöneticisi','İdil Şen',3,'sistem','Etkinlikleri yönet']
+  aday:['Başvuru sahibi','durum','Başvurunu takip et'],
+  katilimci:['Katılımcı','panel','Kamp günlüğünü aç'],
+  egitmen:['Eğitmen','egitmen','Atölyeni yönet'],
+  yardimci:['Yardımcı eğitmen','egitmen','Atölyeni yönet'],
+  juri:['Jüri','juri','Oyunları değerlendir'],
+  organizator:['Organizatör','yonetim','Kampı yönet'],
+  yonetici:['Sistem yöneticisi','sistem','Etkinlikleri yönet']
 };
 export function role() {
-  const key=read('role','ziyaretci');
-  return Object.hasOwn(roles,key)?key:'ziyaretci';
+  const user=session.user;
+  if(!user)return 'ziyaretci';
+  const key=read('role','');
+  return user.roles.includes(key)?key:user.roles[0]||'aday';
 }
 export function setRole(key) { save('role',key) }
 export function profile(key=role()) {
-  const [label,name,id,home,action]=roles[key]||['Ziyaretçi','Ziyaretçi',0,'giris','Giriş yap'];
-  const data=key==='aday' || (key==='katilimci' && read('application',{}).status==='accepted') ? read('application',{}) : {};
-  return {label,name:data.name||name,id,home,action,email:data.email||'',...read('profile-'+key,{})};
+  const [label,home,action]=roles[key]||['Ziyaretçi','giris','Giriş yap'];
+  const user=session.user;
+  return {label,name:user?.name||'Ziyaretçi',id:user?.avatar||0,home,action,email:user?.email||''};
 }
 export function icon(name, size=20) {
   const key=String(name).split('-').map(part=>part.slice(0,1).toUpperCase()+part.slice(1)).join('');
@@ -43,7 +47,7 @@ export function stamp(label='JAM ADASI',symbol='sailboat') {
   return `<svg class="ada-stamp" viewBox="0 0 160 160" fill="none" stroke="currentColor" aria-hidden="true">
     <defs><path id="${id}" d="M19 80a61 61 0 1 1 122 0 61 61 0 1 1-122 0"/></defs>
     <circle cx="80" cy="80" r="77" stroke-width="3"/><circle cx="80" cy="80" r="72"/><circle cx="80" cy="80" r="53" stroke-width="2"/>
-    <text font-size="12" font-family="DM Sans,sans-serif" font-weight="900" fill="currentColor" stroke="none" letter-spacing="2.3"><textPath href="#${id}" textLength="381">${esc(label.toLocaleUpperCase('tr'))} • BALIKESİR • 2027 • BAÜN • </textPath></text>${art}
+    <text font-size="12" font-family="DM Sans,sans-serif" font-weight="900" fill="currentColor" stroke="none" letter-spacing="2.3"><textPath href="#${id}" textLength="381">${esc(label.toLocaleUpperCase('tr'))} • BALIKESİR • ${session.event?.start.slice(0,4)||""} • BAÜN • </textPath></text>${art}
     <path d="m48 47 1 4 4 1-4 1-1 4-1-4-4-1 4-1zM113 47l1 4 4 1-4 1-1 4-1-4-4-1 4-1z" fill="currentColor"/></svg>`
 }
 const tear = Array.from({length:240},(_,i)=>'L'+(i*4.21).toFixed(1)+' '+(10+Math.sin(i*.38)*2.8+Math.sin(i*2.29)*1.82+Math.cos(i*7.34)*1.94).toFixed(1)).join('');
@@ -85,36 +89,31 @@ export function dialog(title,html) {
 }
 
 export function campInfo(){
-  const settings=read('eventSettings',{});
-  const data=read('adminEvents',[]).find(event=>event.id==='2027');
-  const date=(iso,backup)=>{
-    const value=new Date(iso+'T12:00:00');
-    return Number.isFinite(value.getTime())?value:new Date(backup+'T12:00:00');
-  };
-  const full=(d,year=true)=>d.toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:year?'numeric':undefined});
-  const start=date(settings.start,'2027-05-10'),end=date(settings.end,'2027-05-16');
-  const deadline=date(settings.deadline,'2027-04-25');
-  const first=start.getFullYear()!==end.getFullYear()?full(start):start.getMonth()===end.getMonth()?start.getDate():full(start,false);
-  const suffix=[8,9].includes(deadline.getMonth())?'E':'A';
-  return {range:first+'–'+full(end),place:esc(data?.place||'Çağış Kampüsü, Balıkesir'),deadline:full(deadline),until:full(deadline,false).toLocaleUpperCase('tr')+'’'+suffix+' KADAR'};
+  const {start,end,deadline,place}=session.event;
+  const date=iso=>new Date(iso+'T12:00:00Z');
+  const format=new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+  const range=format.formatRange(date(start),date(end));
+  return {range,place:esc(place),deadline:format.format(date(deadline))};
 }
 
 export function registration(){
-  const user=role();
-  if(user==='aday'||(user==='ziyaretci'&&read('application',null)))return {path:'durum',label:'Başvuru durumum'};
+  const user=role(), event=session.event;
+  if(user==='aday')return {path:'durum',label:'Başvuru durumum'};
   if(user!=='ziyaretci')return {path:'panel',label:'Panelime git'};
-  return read('applicationDraft',null)
-    ?{path:'basvuru',label:'Başvuruya devam et'}
-    :{path:'basvuru',label:'Kampa başvur'};
+  if(event.state==='archived')return {path:'arsiv/'+event.id,label:'Arşivi keşfet'};
+  if(event.phase==='jam')return {path:'jam',label:'Yarışmayı incele'};
+  if(event.phase==='results')return {path:'sonuclar',label:'Sonuçlara bak'};
+  if(event.phase!=='application'||Date.now()>Date.parse(event.deadline+'T23:59:59.999+03:00'))
+    return {path:'program',label:'Programı incele'};
+  return {path:'basvuru',label:'Kampa başvur'};
 }
 
-// Role selection is a local preview. Only resume a destination that belongs to
-// the selected workspace. Public routes (including the public Jam page) stay open.
+const signed=Object.keys(roles);
 const workspaceRoles={
-  panel:Object.keys(roles),hesap:Object.keys(roles),
-  egitimler:['katilimci'],yoklama:['katilimci'],belgeler:['katilimci'],
-  takim:['katilimci'],teslim:['katilimci'],egitmen:['egitmen'],juri:['juri'],
-  hakedis:['egitmen','organizator','yonetici'],
+  panel:signed,hesap:signed,bildirimler:signed,belgeler:signed,
+  egitimler:['katilimci'],yoklama:['katilimci'],
+  takim:['katilimci'],teslim:['katilimci'],egitmen:['egitmen','yardimci'],
+  juri:['juri'],hakedis:['egitmen','yardimci','organizator','yonetici'],
   yonetim:['organizator','yonetici'],organizasyon:['organizator','yonetici'],
   'galeri/onay':['organizator','yonetici'],sistem:['yonetici']
 };
@@ -125,7 +124,7 @@ export function workspaceFor(path) {
 }
 export function goToWorkspace(){
   const target=location.hash.slice(2);
-  if(workspaceFor(target)?.includes(role()))go(target);
+  if(workspaceFor(target)?.includes(role())||['basvuru','durum'].includes(target))go(target);
   else go(role()==='aday'?'durum':'panel');
 }
 

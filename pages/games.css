@@ -272,3 +272,34 @@
 @media(prefers-reduced-motion:reduce) {
   .gm-page * {transition:none!important}
 }
+
+/* Etkinlik arşivi ve canlı değerlendirme */
+.gm-page,.gm-poll {overflow-wrap:anywhere}
+.gm-editions {margin-bottom:clamp(24px,4vw,48px);padding-bottom:20px;border-bottom:1px dashed var(--line)}
+.gm-editions a,.gm-filters button {white-space:normal;text-align:left}
+.gm-edition-heading,.gm-until {margin-bottom:24px}
+.gm-posters .gm-caption>p {
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden
+}
+.gm-card-actions .sb-actions {margin:0}
+.gm-credits {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;
+  margin:36px 0;padding:24px 0;border-block:1px dashed var(--line)
+}
+.gm-credits h3 {margin-bottom:12px}
+.gm-credits p {line-height:1.55;color:var(--muted)}
+.gm-credits .sb-shots {grid-column:1/-1}
+.gm-review-info .gm-credits {grid-template-columns:minmax(0,1fr)}
+.gm-review-info:has(.gm-credits) {position:static}
+.gm-ranking {border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.gm-ranking :is(th,td) {text-align:right;padding:16px 8px;border-block-end:1px solid var(--line)}
+.gm-ranking th:first-child {text-align:left;width:60%}
+.gm-ranking th small {display:block;font-weight:500;color:var(--muted)}
+.gm-ranking .arrow {white-space:normal}
+.gm-ballot-copy,.gm-jury-head .row,.gm-credits>*,.gm-poll label span {min-width:0}
+@media(max-width:670px) {
+  .gm-credits {grid-template-columns:minmax(0,1fr)}
+  .gm-editions a,.gm-filters button {font-size:.875rem;min-height:44px}
+  .gm-ranking :is(th,td) {padding:10px 4px;font-size:.95rem}
+  .gm-ranking th:first-child {width:50%}
+}
