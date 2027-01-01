@@ -33,7 +33,14 @@ test('Belge geçmişi ve kişisel PDF yalnız sahibine açılır. Doğrulama her
   assert.deepEqual(kinds,['egitmen','juri','katilimci','odul','yardimci'])
 })
 
+function leaveLastWorkshopOpen() {
+  run(`UPDATE lessons SET finalized=0 WHERE id=(
+    SELECT id FROM lessons WHERE event_id='kis' ORDER BY day DESC,time DESC LIMIT 1
+  )`)
+}
+
 test('Eğitmen ve yardımcı eşikleri ayrı kaydedilir ve yeni etkinliğe kopyalanır.',async()=>{
+  leaveLastWorkshopOpen()
   const admin=await as(9,'kis')
   const settings=(await admin.get('/api/docs/manage').expect(200)).body.preferences
   for(const patch of [{instructorMinimum:0},{assistantMinimum:101},{juryMinimum:1.9}]){
@@ -54,6 +61,7 @@ test('Eğitmen ve yardımcı eşikleri ayrı kaydedilir ve yeni etkinliğe kopya
 })
 
 test('Belge koşulları ve şablonlar etkinliğe özeldir. Otomatik düzenleme tekilleştirilir.', async()=>{
+  leaveLastWorkshopOpen()
   const admin=await as(8,'kis')
   const other=await as(8)
   const attendee=await as(1,'kis')

@@ -31,13 +31,13 @@ Vercel’e [GitHub deposunu](https://github.com/mehmetmasa/baun-gamejam) aktarı
 
 ## 4. Canlı adresi sınayın
 
-Tam kaynak deposunda `npm ci` yaptıktan sonra ziyaretçinin gördüğü adresle çalıştırın.
+Yayına aldığınız sürümün tam kaynak deposunda `npm ci` yaptıktan sonra ziyaretçinin gördüğü adresle çalıştırın. Komut yerel modülleri, stil dosyalarını ve seçili kapağı yayımlanan dosyalarla bayt bayt karşılaştırır.
 
 ```sh
 npm run check:live -- https://kamp.example.org
 ```
 
-Bu salt okunur kontrol HTTPS sertifikasını, güvenlik başlıklarını, ana sayfayı, API’yi, oturum önbelleğini ve üç örnek aşamayı denetler. Devamında aşağıdaki işlemleri sentetik kayıtlarla doğrulayın.
+Bu salt okunur kontrol HTTPS sertifikasını, güvenlik başlıklarını, ana sayfayı, API’yi, oturum önbelleğini ve üç örnek aşamayı denetler. Arşivde sonuçların ve puanlı bir oyunun ziyaretçiye açık olmasını da kontrol eder. Devamında aşağıdaki işlemleri sentetik kayıtlarla doğrulayın.
 
 - Oturum açın, sayfayı yenileyin ve çıkış yapın. Yazma işlemlerinde 403 alırsanız `JAM_PUBLIC_DOMAIN` ile adres çubuğunu karşılaştırın.
 - İki ayrı ağdan oturum ve istek sınırlarını kontrol edin. Caddy arkasındaki uygulama bir vekile güvenir. Ek vekil, istemcileri aynı IP’den gelmiş gibi gösterebilir. Başlıkları ve gerçek ağ yolunu denetlemeden güvenilen vekil sayısını artırmayın.

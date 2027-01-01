@@ -14,7 +14,7 @@ function passed(name){
  assert(log.includes('jam-adasi@'+version+' ')&&count>0&&log.includes('# pass '+count+'\n')&&log.includes('# fail 0\n')&&log.includes('# skipped 0\n'),name)
  return String(count)
 }
-const unit=passed('unit'),chrome=passed('browser'),tls=passed('tls')
+const unit=passed('unit'),chrome=passed('browser'),tls=passed('tls'),host=passed('host')
 const {audit,errors}=JSON.parse(read('output/arayuz/olcumler.json'))
 assert.equal(errors.length,0)
 const views=audit.flatMap(entry=>entry.views)
@@ -114,7 +114,7 @@ for(const [i,[num,label]] of [[unit,'Birim ve sunucu testi'],[chrome,'Chrome sen
  text(num,x+14,129,30,135,'book',i===0?sand:navy)
  text(label,x+14,180,10,140,'sans',i===0?sand:navy)
 }
-text('Ayrıca '+tls+' yerel HTTPS testi geçti. Oturum, API yönlendirmesi, posta ve tek kullanımlık bağlantı doğrulandı. Kabul senaryolarının testlerle eşleştirmesi docs/TEST.md içindedir.',left,228,11.3,w,'sans',dim)
+text('Ayrıca '+tls+' HTTPS testi ve '+host+' sunucu testi geçti. Caddy ve ClamAV üzerinden 10 MiB PDF ve 40 MiB video yüklendi. Yeniden başlatma sonrasında içerik ve erişim izinleri doğrulandı.',left,228,11.3,w,'sans',dim)
 kicker('24 EŞZAMANLI İSTEKLE ÖLÇÜM',290)
 const rows=[['İşlem','İstek','Ortanca','%95 süresi','Sonuç'],...measurements.map(m=>[
  m.label,String(m.count),ms(m.p50),ms(m.p95),m.codes[409]?(m.count-m.codes[409])+' kayıt, '+m.codes[409]+' tekrar':m.count+' başarılı'
@@ -130,6 +130,6 @@ kicker('KURULUM VE SINIRLAR',554)
 text('Paket açıldıktan sonra',left,579,14,w,'book')
 text('Node.js 22.23.x ile npm ci ve npm start komutlarını çalıştırın. Tarayıcıda http://127.0.0.1:4173 adresini açın. Örnek hesaplarda yalnız sentetik veri kullanın.',left,604,11,w,'sans',dim)
 text('Dağıtımdan önce',left,663,14,w,'book')
-text('Kaynak kodu github.com/mehmetmasa/baun-gamejam adresindedir. Canlı HTTPS adresi henüz doğrulanmadı. Vercel arayüzü için kalıcı diskli ayrı API gerekir. Docker, kurumsal posta ve ClamAV taraması hedefte sınanmalıdır. 27 maddenin karşılıkları docs/TESLIM.md içindedir.',left,689,10.8,w,'sans',dim)
+text('Kaynak kodu github.com/mehmetmasa/baun-gamejam adresindedir. Canlı HTTPS adresi henüz doğrulanmadı. Vercel arayüzü için kalıcı diskli ayrı API gerekir. Docker, kurumsal posta ve dış ağdan erişim hedefte sınanmalıdır. 27 maddenin karşılıkları docs/TESLIM.md içindedir.',left,689,10.8,w,'sans',dim)
 pdf.end()
 await once(stream,'finish')

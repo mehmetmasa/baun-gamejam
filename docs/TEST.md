@@ -1,6 +1,6 @@
 # Test ve performans raporu
 
-**2 Ocak 2027 · Jam Adası 1.1.0**
+**2 Ocak 2027 · Jam Adası 1.1.1**
 Yerel ortam macOS arm64, Node.js 22.23.4, npm 10.9.9, SQLite ve başsız Google Chrome. Yalnız sentetik kayıtlar kullanıldı. Gerçek kullanıcı veritabanına ve kurumsal hizmetlere istek yapılmadı.
 
 | Denetim | Sonuç |
@@ -8,9 +8,10 @@ Yerel ortam macOS arm64, Node.js 22.23.4, npm 10.9.9, SQLite ve başsız Google 
 | `npm run check` | TypeScript katmanında hata yok |
 | `npm test` | 113 geçti, 0 başarısız, 0 atlandı |
 | `npm run test:e2e` | 17 geçti, 0 başarısız, 0 atlandı |
-| `npm run test:ui` | 110 sayfa ve durum, 880 görünüm ve 67.278 metin örneği, 0 uyarı |
+| `npm run test:ui` | 110 sayfa ve durum, 880 görünüm ve 67.302 metin örneği, 0 uyarı |
 | `npm run test:contrast` | 126 görünümde alt bantta eşik ihlali yok. En düşük oran başlıkta 3,492∶1, metinde 5,122∶1. |
 | `npm run test:tls` | 2 geçti. Yerel HTTPS, SMTP, ayrı API ve güvenli oturum |
+| `npm run test:host` | 1 geçti. Caddy, ClamAV, 10 MiB PDF, 40 MiB video, yeniden başlatma ve yetki |
 | `npm run build` | İzin listesinde 105 istemci dosyası |
 | `npm run test:performance` | 672 ölçülen istek, beklenmeyen yanıt yok |
 | `npm audit --omit=dev` | Denetim tarihinde bilinen açık bildirilmedi |
@@ -55,11 +56,24 @@ Chrome senaryoları kayıt ve profil, başvuru ve davet, etkinlik oluşturma, e�
 EVIDENCE_DIR=tmp/ekranlar npm run test:e2e
 ```
 
-[Üretim testi](../tests/production.test.ts) geçici disk veritabanı, ayrı yönetici ve ters vekil başlığı kullanır. Şifresiz HTTP istekleri engellendi. Üretim çerezi, demo girişinin kapanması ve kaynakların istemciye sunulmaması kontrol edildi. [Posta testi](../tests/https-mail.integration.ts) geçici sertifikayla HTTPS ve yerel TLS posta sunucusunu kullanır. Etkinleştirme iletisi alındı ve bağlantının ikinci kullanımı reddedildi. [Dağıtım testi](../tests/distribution.integration.ts) iki ayrı HTTPS sunucusunda gerçek istemci dosyalarını, yönlendirme kuralını, giriş ve çıkışı, CSRF engelini ve `check:live` komutunu sınar. Testler internet üzerinde bir yayın oluşturmaz.
+[Üretim testi](../tests/production.test.ts) geçici disk veritabanı, ayrı yönetici ve ters vekil başlığı kullanır. Şifresiz HTTP istekleri engellendi. Üretim çerezi, demo girişinin kapanması ve kaynakların istemciye sunulmaması kontrol edildi. [Posta testi](../tests/https-mail.integration.ts) geçici sertifikayla HTTPS ve yerel TLS posta sunucusunu kullanır. Etkinleştirme iletisi alındı ve bağlantının ikinci kullanımı reddedildi. [Dağıtım testi](../tests/distribution.integration.ts) iki ayrı HTTPS sunucusunda gerçek istemci dosyalarını, yönlendirme kuralını, giriş ve çıkışı, CSRF engelini ve `check:live` komutunu sınar. Eksik ana modül ve sonucu henüz yayımlanmamış arşiv durumlarında denetimin başarısız olduğu da doğrulandı. Testler internet üzerinde bir yayın oluşturmaz.
 
 [Değerlendirme testi](../tests/evaluation.test.ts) kalıcı test veritabanında dokuz ayrı parola ve üç etkinlik aşamasını denetler. [Arayüz incelemesi](ARAYUZ.md) sırasında masaüstünde 39 piksele sıkışan menü araçları 44 piksele çıkarıldı. Üç etkinlikteki kapak hizası, iki temadaki etkin ve üzerine gelinen menü çizgileri, sayaç rakamları ve dar ekrandaki davet ve sıralama görünümleri yeniden sınandı.
 
-Tek alanlı ve ayrı arayüzlü Compose ayarları doğrulandı. Yerel Docker motoru başlatılamadığı için imajlar ve güncel ClamAV imzalarıyla tarama çalıştırılamadı. Dışarıdan HTTPS, gerçek Vercel ağı, kurumsal SMTP, canlı GitHub profil sorgusu ve fiziksel telefon kamerası ayrıca sınanmalıdır. [Teslim listesi](TESLIM.md) son kontrolleri içerir.
+Tek alanlı ve ayrı arayüzlü Compose ayarları doğrulandı. Docker Desktop motoru başlatılamadığı için imajlar çalıştırılamadı. Caddy ve ClamAV aşağıda açıklanan yerel kurulumda sınandı. Dışarıdan HTTPS, gerçek Vercel ağı, kurumsal SMTP, canlı GitHub profil sorgusu ve fiziksel telefon kamerası ayrıca sınanmalıdır. [Teslim listesi](TESLIM.md) son kontrolleri içerir.
+
+## Yerel sunucu denemesi
+
+[Sunucu testi](../tests/host.acceptance.ts) iki geçici portta yalnızca `127.0.0.1` üzerinden çalışır. OpenSSL, Caddy ve güncel imzalarıyla ClamAV gerekir. Araçlar PATH içinde yoksa `CADDY_PATH` ve `CLAMSCAN_PATH` için yürütülebilir dosyaların tam yollarını verin. Test sistemin güven deposunu değiştirmez. Geçici sertifika, veritabanı ve hesaplar yalnızca bu çalıştırmaya aittir.
+
+```sh
+npm run test:host
+```
+
+- Caddy 2.11.9, ClamAV 1.5.5 ve günlük imza sürümü 28228 ile çalıştırıldı. FreshClam üç veri dosyasının testini tamamladı. `sigtool --info` ile ana, günlük ve bytecode dosyalarının doğrulama sonucu kontrol edildi.
+- Üretim ayarlarında Node süreci, Caddy’nin gövde sınırı ve ters vekil kuralı ile başlatıldı. HTTPS denetiminden sonra aday hesabı 10 MiB PDF, katılımcı hesabı 40 MiB MP4 yükledi. Uygulama her iki isteğe de tarama sonrasında 201 döndürdü.
+- SIGTERM ile kapanışta SQLite işlem dosyalarının kapandığı doğrulandı. İlk kurulum parolaları olmadan aynı veritabanı yeniden açıldı. Sahibi PDF’yi eksiksiz okudu. Anonim transkript ve başka hesaptan video istekleri 404 aldı. Video sahibinin ilk 64 baytlık isteği 206 döndürdü ve içerik kaynakla eşleşti.
+- Ayrı bir mobil Chrome denemesinde dokuz örnek hesap ve yönetici hesabı için giriş, sayfa yenileme ve rol paneli 390 × 844 pikselde çalıştı. Yerel denemeler Vercel ağı ve internet alan adı için ölçüm sağlamaz.
 
 ## Yerel yük ölçümü
 
@@ -67,10 +81,10 @@ Tek alanlı ve ayrı arayüzlü Compose ayarları doğrulandı. Yerel Docker mot
 
 | İşlem | İstek | Ortanca (ms) | %95 (ms) | En uzun (ms) | İstek/sn |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Oturum | 240 | 9,79 | 35,04 | 72,70 | 1.886 |
-| Takvim | 240 | 15,53 | 21,72 | 55,38 | 1.443 |
-| Başvuru | 96 | 14,19 | 33,15 | 40,38 | 1.173 |
-| Oyun teslimi | 96 | 15,21 | 19,10 | 19,56 | 1.536 |
+| Oturum | 240 | 8,84 | 40,19 | 59,58 | 2.059 |
+| Takvim | 240 | 15,52 | 21,34 | 32,07 | 1.467 |
+| Başvuru | 96 | 14,22 | 25,38 | 40,66 | 1.460 |
+| Oyun teslimi | 96 | 12,67 | 17,97 | 20,75 | 1.699 |
 
 48 farklı aday ve 48 farklı takım ikişer kez istek gönderdi. Her grupta 48 kayıt yazıldı ve 48 yinelenen istek HTTP 409 aldı. Veritabanında kalan kayıt sayıları ve yabancı anahtarlar ayrıca doğrulandı. Sonuçlar bu çalışma ortamına aittir. Ağ, kalıcı disk ve antivirüs dâhil gerçek dağıtım kapasitesi için sunucuda yeniden ölçüm gerekir.
 
@@ -84,6 +98,7 @@ mkdir -p tmp/teslim
 npm run check
 npm test > tmp/teslim/unit.log
 npm run test:tls > tmp/teslim/tls.log
+npm run test:host > tmp/teslim/host.log
 EVIDENCE_DIR=tmp/teslim/evidence npm run test:e2e > tmp/teslim/browser.log
 npm run test:ui
 npm run test:contrast

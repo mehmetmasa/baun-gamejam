@@ -31,4 +31,4 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=4173 DATABASE_PATH=/app/data/productio
     CLAMSCAN_PATH=/usr/bin/clamscan NPM_CONFIG_CACHE=/tmp/npm-cache
 USER node
 EXPOSE 4173
-CMD ["npm", "start"]
+CMD ["node", "--import", "tsx", "server/index.ts"]

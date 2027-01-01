@@ -4,7 +4,7 @@ import {schedule,mountSchedule,programDays,dayEvents as activities} from './sche
 export {programDays}
 
 let data,detail,preview,sequence=0,serverOffset=0
-export async function loadProgram(){ preview=await api('/learn') }
+export async function loadProgram(){ preview=await api('/learn');return preview }
 export function dayEvents(index){ return preview?activities(index,preview):[] }
 
 const artwork=['iskele','yelken','atolye','degirmen','amfi']

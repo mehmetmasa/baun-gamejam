@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import PDFDocument from 'pdfkit'
 
 /** Fully in-memory synthetic upload, including a real cross-reference table. */
@@ -14,4 +15,13 @@ export async function samplePdf(withScript = false): Promise<Buffer> {
   if (withScript) document.addNamedJavaScript('sample', 'void 0')
   document.end()
   return completed
+}
+
+// Keep all xref offsets intact by adding harmless comments after the trailer.
+export function paddedPdf(pdf: Buffer, size: number) {
+  const marker = pdf.lastIndexOf('startxref')
+  assert.ok(marker > 0)
+  const padding = Buffer.alloc(size - pdf.length, '%' + '.'.repeat(250) + '\n')
+  padding[padding.length - 1] = 10
+  return Buffer.concat([pdf.subarray(0, marker), padding, pdf.subarray(marker)])
 }

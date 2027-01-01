@@ -8,14 +8,15 @@ import {guideSettings,questions} from './guide.js';
 import {mountVerification,verifyForm} from './docs.js';
 import {campSketch} from './camp-sketches.js';
 
-let day=0,days=[],archive;
+let day=0,days=[],archive,workshopDays=0;
 export async function load(){
  const past=publicEvents().find(e=>e.state==='archived');
- const [catalogue]=await Promise.all([
+ const [catalogue,program]=await Promise.all([
    past?api('/events/'+encodeURIComponent(past.id)+'/public'):null,
    loadProgram(),loadNews()
  ]);
  archive=catalogue;
+ workshopDays=new Set(program.lessons.map(lesson=>lesson.day)).size;
  days=programDays().slice(0,7);
 }
 const chosen=()=>session.event.id;
@@ -46,13 +47,18 @@ function ticket(e,camp){
    </div>
  </article>`;
 }
+export function jamDuration(start,end){
+ const hours=(end-start)/3600000;
+ if(hours>48 && hours%24===0)return hours/24+' gün';
+ return hours.toLocaleString('tr-TR',{maximumFractionDigits:1})+' saat';
+}
 function intro(camp,action,events){
  const member=roles[role()];
  const next=member?link(member[1],member[2]):action.path==='basvuru'?link('durum','Başvuru durumum'):link('etkinlikler','Etkinlikleri gör');
  return `<section class="hm-welcome wrap" aria-labelledby="hm-intro">
    <div class="hm-intro">
     <p class="eyebrow">${icon('waves',21)} BAÜN Oyun Geliştirme Kampı</p>
-    <h2 id="hm-intro">${Math.max(1,Math.ceil((camp.jam-camp.start)/86400000))} gün atölye,<br>${+((camp.jamEnd-camp.jam)/3600000).toFixed(1)} saat <em>Game Jam${underline}</em></h2>
+    <h2 id="hm-intro">${workshopDays?workshopDays+' gün atölye,<br>':''}${jamDuration(camp.jam,camp.jamEnd)} <em>Game Jam${underline}</em></h2>
     <p>${esc(camp.description)}</p>
     <div class="hm-links"><a class="btn" href="#/kamp">Kamp rehberi ${icon('arrow-right',18)}</a>${next}</div>
    </div>

@@ -71,6 +71,17 @@ test('İki HTTPS sunucusunda istemci paketi, canlı kontrol, API yönlendirmesi 
     for(const {key,value} of rule.headers) res.set(key,value)
     next()
   })
+  // Simulate deployment failures without changing app data or the actual files.
+  let fault=''
+  frontend.get('/main.js',(_req,res,next)=>{
+    if(fault==='bundle')res.sendStatus(404)
+    else next()
+  })
+  frontend.get('/api/events/:id/public',(req,res,next)=>{
+    if(fault!=='results')return next()
+    res.json({event:{id:req.params.id,state:'archived',phase:'results'},
+      games:[{title:'Oyun',team:'Takım',slug:'oyun'}],results:null})
+  })
   const [rule]=config.rewrites
   assert.equal(rule.source,'/api/:path*')
   assert.equal(rule.destination,apiOrigin+'/api/:path*')
@@ -88,10 +99,15 @@ test('İki HTTPS sunucusunda istemci paketi, canlı kontrol, API yönlendirmesi 
   frontend.use(express.static(dist))
   site.on('request',frontend)
 
-  const check=await run(process.execPath,['--import','tsx','scripts/check-live.ts',origin],{
+  const checkLive=()=>run(process.execPath,['--import','tsx','scripts/check-live.ts',origin],{
     env:{...process.env,NODE_EXTRA_CA_CERTS:certFile},timeout:15000
   })
-  assert(check.stdout.includes(origin))
+  assert((await checkLive()).stdout.includes(origin))
+  fault='bundle'
+  await assert.rejects(checkLive(),/main[.]js yanıt kodu 404/)
+  fault='results'
+  await assert.rejects(checkLive(),/Arşivde sonuçları açıklanmış ve puanlanmış bir oyun gerekli/)
+  fault=''
   const read=(path:string,init?:RequestInit)=>fetch(origin+path,{signal:AbortSignal.timeout(5000),...init})
   assert.equal(await (await read('/main.js')).text(),readFileSync(join(dist,'main.js'),'utf8'))
   assert.equal((await read('/server/base.ts')).status,404)

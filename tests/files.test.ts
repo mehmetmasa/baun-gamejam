@@ -6,20 +6,11 @@ import { app } from '../server/app.ts'
 import { one, run } from '../server/base.ts'
 import { purgeOrphans } from '../server/files.ts'
 import { as } from './helper.ts'
-import { samplePdf } from './pdf.ts'
+import { paddedPdf, samplePdf } from './pdf.ts'
 
 const transcript = '/api/files?kind=transcript'
 const media = '/api/files?kind=media'
 const storedCount = () => one<{ count: number }>('SELECT count(*) AS count FROM files')!.count
-
-// Keep all xref offsets intact by adding harmless comments after the trailer.
-function paddedPdf(pdf: Buffer, size: number) {
-  const marker = pdf.lastIndexOf('startxref')
-  assert.ok(marker > 0)
-  const padding = Buffer.alloc(size - pdf.length, '%' + '.'.repeat(250) + '\n')
-  padding[padding.length - 1] = 10
-  return Buffer.concat([pdf.subarray(0, marker), padding, pdf.subarray(marker)])
-}
 
 test('Transkript yalnızca sahibine ve başvuruya bağlandığında ilgili organizatöre açılır', async () => {
   const owner = await as(10)

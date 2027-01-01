@@ -127,18 +127,20 @@ export function seed() {
     if (!event) continue
     const participants=all("SELECT user_id FROM roles WHERE event_id=? AND role='katilimci'",eventId)
     run('INSERT INTO learning_settings VALUES(?,?,?,?)',eventId,80,50,120)
-    for (const [index,activities] of extras.entries()) {
+    // The rolling winter jam opens at the installation time on day six.
+    // Keep prototype meetings on the next day and leave the variable closing date to the timetable.
+    const schedule=eventId==='kis' ? [...extras.slice(0,5),[],extras[5]] : extras
+    for (const [index,activities] of schedule.entries()) {
       const date=new Date(event.start+'T12:00Z')
       date.setUTCDate(date.getUTCDate()+index)
       const day=date.toISOString().slice(0,10)
       if (day>event.end) break
       for (const [time,title,room] of activities) {
-        if (eventId==='kis' && index===6) continue
         run('INSERT INTO activities(event_id,title,room,day,time) VALUES(?,?,?,?,?)',eventId,title,room,day,time.replace('.',':'))
       }
       const lesson=classes[index]
       if (!lesson) continue
-      const done=eventId==='2026'||(eventId==='kis' && index<4)
+      const done=eventId==='2026'||eventId==='kis'
       const id=run('INSERT INTO lessons(event_id,title,description,room,day,time,minutes,finalized) VALUES(?,?,?,?,?,?,?,?)',
         eventId,lesson.title,lesson.intro,lesson.room,day,'10:00',120,Number(done)).lastInsertRowid
       run("INSERT INTO lesson_staff VALUES(?,5,'egitmen'),(?,6,'yardimci')",id,id)

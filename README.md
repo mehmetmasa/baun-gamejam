@@ -55,9 +55,10 @@ npm run dev
 | `npm run test:ui` | Mobil ve masaüstü ekranlarında taşma, kontrast ve tema kontrolleri. Galeri `output/arayuz/index.html` dosyasına yazılır. |
 | `npm run test:contrast` | Üç kampın görselli alt bandında metin piksellerini 21 genişlik ve iki temada ölçer |
 | `npm run test:tls` | Yerel HTTPS, ayrı API, çerez, CSRF, SMTP ve tek kullanımlık bağlantı |
+| `npm run test:host` | Yerel Caddy ve ClamAV ile HTTPS üzerinden sınır boyutlarında yükleme, yetki ve yeniden başlatma |
 | `npm run test:performance` | Oturum, takvim, başvuru ve oyun teslimi için yerel yük ölçümü |
 
-Test betikleri POSIX kabuğu kullanır. TLS testleri için Node.js 22.23.x ve OpenSSL önerilir. Tarayıcı testleri için Google Chrome kurun veya `CHROME_PATH` ile uyumlu bir Chromium yürütülebilir dosyası belirtin.
+Test betikleri POSIX kabuğu kullanır. TLS testleri için Node.js 22.23.x ve OpenSSL önerilir. `test:host` ayrıca Caddy ve güncel imzaları yüklenmiş ClamAV gerektirir. [Sunucu denemesi](docs/TEST.md#yerel-sunucu-denemesi) geçici dosyalar ve ayrı portlar kullanır. Tarayıcı testleri için Google Chrome kurun veya `CHROME_PATH` ile uyumlu bir Chromium yürütülebilir dosyası belirtin.
 
 ## Dağıtım
 

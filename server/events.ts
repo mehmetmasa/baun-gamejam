@@ -99,11 +99,14 @@ export function seed() {
     description:'Balıkesir Üniversitesi öğrencilerine açık beş günlük atölye ve 48 saatlik oyun maratonu.',
     contact:'kamp@example.test'
   })
-  insert({...main,id:'kis',name:'Kış Jam’i',phase:'jam',start:trDay(now-5*dayMs),end:trDay(now+days*dayMs),
+  // Keep the entire fifth workshop day before the jam, even for midnight installs.
+  const winterStart=now-dayMs
+  const winterEnd=now+days*dayMs
+  insert({...main,id:'kis',name:'Kış Jam’i',phase:'jam',start:trDay(winterStart-5*dayMs),end:trDay(winterEnd),
     deadline:trDay(now-15*dayMs)}, {
     description:'Kış atölyeleri tamamlandı. Takımlar ilk oyunlarını jüriye sunmak için çalışıyor.',
     cover:'gece', background:'teras', logo:'compass', layout:'compact',
-    jamStart:now-dayMs,jamEnd:now+days*dayMs
+    jamStart:winterStart,jamEnd:winterEnd
   })
   insert({...main,id:'2026',start:'2026-05-11',end:'2026-05-17',deadline:'2026-04-25',phase:'results',state:'archived'}, {
     description:'Cuma akşamı amfide iki kelime duyuldu. “Yönünü Bul.” Kırk sekiz saat sonra bir tekne, bir deniz feneri ve bir uçurtma aynı perdede buluştu.',

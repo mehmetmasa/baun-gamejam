@@ -87,7 +87,7 @@ Rol panelleri, form yanıtları, boş ve yükleniyor durumları, kritik işlem o
 ### Canlı teslimden önce
 
 - [ ] Kalıcı disk, veritabanı, öğrenci e-posta alanları, posta hizmeti, tarayıcı ve API adresleriyle sunucuyu kurun. Gösterim tarihinin başvuru ve teslim pencerelerinde kaldığını kontrol edin.
-- [ ] İnternetten gerçek HTTPS adresini açın. `npm run check:live -- https://kamp.example.org` komutunda örnek adresi gerçek adresle değiştirin. [Kontrol aracı](../scripts/check-live.ts) genel sayfayı, başlıkları, veritabanını ve üç aşamayı okur.
+- [ ] İnternetten gerçek HTTPS adresini açın. `npm run check:live -- https://kamp.example.org` komutunda örnek adresi gerçek adresle değiştirin. [Kontrol aracı](../scripts/check-live.ts) tarayıcı dosyalarını yerel sürümle karşılaştırır. HTTPS başlıklarını, üç aşamayı ve arşivde yayımlanmış oyun sonuçlarını denetler.
 - [ ] Rol oturumlarını, kurumsal deneme adresine posta teslimini, güncel ClamAV imzalarıyla örnek PDF yüklemeyi, telefonda QR akışını ve ayrı ortamda geri yüklemeyi sınayın. Genel HTTPS kontrolü bu özel adımları kapsamaz.
 - [ ] Doğrulanan canlı adresi, GitHub bağlantısını ve raporları teslim edin. Erişim bilgilerini herkese açık depodan ve raporlardan ayrı tutun.
 

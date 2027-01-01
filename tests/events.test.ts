@@ -109,6 +109,10 @@ test('Eski örnekler ortak sarıyla açılır. Arşivdeki özel renk korunur ve 
 
 test('Arşivleme sonuçlardan sonra kilitlenir ve görevli künyesi dondurulur.',async ()=>{
   const active=await read('kis')
+  const {jamStart,jamEnd}=active.fields.config
+  assert.equal(jamEnd-jamStart,48*3600_000)
+  const last=one("SELECT day,time,minutes FROM lessons WHERE event_id='kis' ORDER BY day DESC,time DESC LIMIT 1")!
+  assert(Date.parse(last.day+'T'+last.time+':00+03:00')+last.minutes*60_000 < jamStart)
   await active.agent.post('/api/events/settings').send({...active.fields,state:'archived',phase:'results'}).expect(409)
   const id=await create({...future,start:'2020-06-10',end:'2020-06-15',deadline:'2020-05-20'})
   const draft=await read(id)

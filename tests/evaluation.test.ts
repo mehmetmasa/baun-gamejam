@@ -31,7 +31,9 @@ test('Değerlendirme kurulumu üç etkinlik, ayrı rol parolaları ve kapalı h�
     DATABASE_PATH:join(dir,'evaluation.sqlite'),PUBLIC_URL:'https://demo.example.test',TRUST_PROXY:'1',
     STUDENT_DOMAINS:'ogr.balikesir.edu.tr',ADMIN_EMAIL:'admin@example.test',ADMIN_PASSWORD:randomBytes(24).toString('base64url'),
     MAIL_SECRET:randomBytes(32).toString('hex'),EVALUATION_DAYS:'21'})
+  const beforeSeed=Date.now()
   const {app}=await import('../server/app.ts')
+  const afterSeed=Date.now()
   const {db,one}=await import('../server/base.ts')
   const {bootstrapAdmin}=await import('../server/auth.ts')
   const {publicOrigin}=await import('../server/environment.ts')
@@ -46,7 +48,23 @@ test('Değerlendirme kurulumu üç etkinlik, ayrı rol parolaları ve kapalı h�
   assert.equal(body.events.length,3)
   assert.deepEqual(body.events.map((e:{phase:string})=>e.phase).sort(),['application','jam','results'])
   const winter=body.events.find((e:{id:string})=>e.id==='kis')
-  assert(winter.config.jamStart<Date.now() && winter.config.jamEnd>Date.now()+20*86400000)
+  const {jamStart,jamEnd}=winter.config
+  const dayMs=86_400_000
+  assert(jamStart>=beforeSeed-dayMs && jamStart<=afterSeed-dayMs)
+  assert(jamEnd>=beforeSeed+21*dayMs && jamEnd<=afterSeed+21*dayMs)
+  const homeModule='../pages/home.js'
+  const {jamDuration}=await import(homeModule)
+  assert.equal(jamDuration(jamStart,jamEnd),'22 gün')
+  assert.equal(jamDuration(body.event.config.jamStart,body.event.config.jamEnd),'48 saat')
+  const {body:program}=await client.get('/api/learn?event=kis').expect(200)
+  assert.equal(program.lessons.length,5)
+  for(const lesson of program.lessons){
+    assert(lesson.finalized)
+    assert(Date.parse(lesson.day+'T'+lesson.time+':00+03:00')+lesson.minutes*60_000 < jamStart)
+  }
+  const meeting=program.activities.find((item:{title:string})=>item.title==='İlk prototip turu')
+  const meetingTime=Date.parse(meeting.day+'T'+meeting.time+':00+03:00')
+  assert(meetingTime>jamStart && meetingTime<jamEnd)
   assert.equal(body.event.phase,'application')
   assert(Date.parse(body.event.deadline)>Date.now())
   await client.post('/api/auth/demo').send({id:9}).expect(404)

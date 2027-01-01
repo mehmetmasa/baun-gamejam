@@ -110,7 +110,7 @@ Silme kararı kayıtlıysa ve listedeki tüm etkinlikler kapsama giriyorsa aynı
 
 ## Teslimde doğrulama ve kalan sınırlar
 
-Proje kökünde `npm run check` ve `npm test` çalıştırın. [Değerlendirme testi](../tests/evaluation.test.ts) özel dosya izinlerini, farklı rol parolalarını, üç etkinliği, kapalı hızlı girişi ve ortam ayrımını denetler. [Yerel TLS testi](../tests/https-mail.integration.ts) geçici sertifikayla HTTPS ve SMTPS üzerinden kayıt ve etkinleştirmeyi sınar. Oyun yalıtımı testi için Chrome gerekir.
+Proje kökünde `npm run check` ve `npm test` çalıştırın. [Değerlendirme testi](../tests/evaluation.test.ts) özel dosya izinlerini, farklı rol parolalarını, üç etkinliği, kapalı hızlı girişi ve ortam ayrımını denetler. [Yerel TLS testi](../tests/https-mail.integration.ts) geçici sertifikayla HTTPS ve SMTPS üzerinden kayıt ve etkinleştirmeyi sınar. [Yerel sunucu denemesi](TEST.md#yerel-sunucu-denemesi) dosya taramasını ve yeniden başlatma sonrasındaki erişim kararlarını sınar. Oyun yalıtımı testi için Chrome gerekir.
 
 ```sh
 npm run test:tls

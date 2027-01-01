@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## 1.1.1 · 2 Ocak 2027
+
+- Yeni kurulumlarda Kış Jam’i atölyeleri yarışmadan önce tamamlanır. Ana sayfadaki atölye sayısı programdan gelir. İki günden uzun ve tam gün süren yarışmalar gün cinsinden gösterilir. Mevcut etkinlik kayıtları korunur.
+- `npm run check:live` istemci dosyalarını ve seçili kapağı yerel sürümle karşılaştırır. Ziyaretçinin görebildiği bir arşiv oyununun puanını iki ayrı genel sayfanın verileriyle doğrular.
+- Docker giriş komutu Node’u doğrudan başlatır. [Yerel sunucu denemesi](docs/TEST.md#yerel-sunucu-denemesi) Caddy ve ClamAV üzerinden 10 MiB PDF ile 40 MiB video yükler, süreci durdurup yeniden açar ve yetkileri denetler.
+
 ## 1.1.0 · 2 Ocak 2027
 
 - Başvuru alanlarının zorunluluğu yönetilebilir. Değişen transkript için yeniden inceleme gerekir. Davetlerde tek kullanımlık süreli üyelik bağlantısı ve yedek akışı bulunur.
