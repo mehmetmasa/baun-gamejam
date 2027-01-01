@@ -4,13 +4,13 @@ Balıkesir Üniversitesi Bilgisayar Mühendisliği · İleri İnternet Programla
 
 Jam Adası, bir oyun geliştirme kampını başvurudan sonuçların açıklanmasına kadar yönetir. Öğrenciler atölyelere katılır, takımlarıyla oyun geliştirir ve sürümlerini teslim eder. Jüri oyunları puanlar. Ziyaretçiler arşivden önceki yılların oyunlarını tarayıcıda oynayabilir.
 
-[Kurulum](#kurulum) · [Örnek hesaplar](docs/DEMO.md) · [Proje raporu](output/pdf/Jam-Adasi-Proje-Raporu.pdf) · [API](docs/API.md) · [Test sonuçları](docs/TEST.md)
+[27 gereksinim ve teslim durumu](docs/TESLIM.md) · [Kurulum](#kurulum) · [Örnek hesaplar](docs/DEMO.md) · [Proje raporu](output/pdf/Jam-Adasi-Proje-Raporu.pdf) · [API](docs/API.md) · [Test sonuçları](docs/TEST.md)
 
 ![Jam Adası ana sayfasında İskele, Atölye, Değirmen ve Amfi duraklarını gösteren etkileşimli kamp haritası](docs/images/jam-adasi.jpg)
 
 ## Kurulum
 
-Node.js 22.18 veya üzeri ve npm gerekir. Proje Node.js 22.23.4 ile test edildi.
+Uygulama için Node.js 22.18 veya üzeri ve npm gerekir. Proje Node.js 22.23.4 ile test edildi.
 
 ```sh
 git clone https://github.com/mehmetmasa/baun-gamejam.git
@@ -48,19 +48,24 @@ npm run dev
 
 | Komut | Kapsam |
 | --- | --- |
+| `npm run build` | İzin listesiyle yalnızca tarayıcı dosyalarını `dist/` dizinine kopyalar |
 | `npm run check` | TypeScript tür denetimi |
 | `npm test` | İş kuralları, API, erişim izinleri ve eşzamanlı işlemler |
 | `npm run test:e2e` | Chrome’da başvurudan oyun teslimine kadar kullanıcı akışları, kapak ölçüleri ve menü hizası |
 | `npm run test:ui` | Mobil ve masaüstü ekranlarında taşma, kontrast ve tema kontrolleri. Galeri `output/arayuz/index.html` dosyasına yazılır. |
+| `npm run test:contrast` | Üç kampın görselli alt bandında metin piksellerini 21 genişlik ve iki temada ölçer |
+| `npm run test:tls` | Yerel HTTPS, ayrı API, çerez, CSRF, SMTP ve tek kullanımlık bağlantı |
 | `npm run test:performance` | Oturum, takvim, başvuru ve oyun teslimi için yerel yük ölçümü |
 
-Test betikleri POSIX kabuğu kullanır. Tarayıcı testleri için Google Chrome kurun veya `CHROME_PATH` ile uyumlu bir Chromium yürütülebilir dosyası belirtin.
+Test betikleri POSIX kabuğu kullanır. TLS testleri için Node.js 22.23.x ve OpenSSL önerilir. Tarayıcı testleri için Google Chrome kurun veya `CHROME_PATH` ile uyumlu bir Chromium yürütülebilir dosyası belirtin.
 
 ## Dağıtım
 
 Uygulama SQLite veritabanını ve yüklenen dosyaları kalıcı diskte saklar. Davet süreleri, posta kuyruğu ve sertifika üretimi için Node.js sürecinde zamanlanmış görevler çalışır. Mevcut kurulum [Docker Compose, Caddy ve ClamAV](docs/DAGITIM.md) kullanır. Üretim değişkenleri [.env.example](.env.example) dosyasındadır.
 
-**Vercel kullanacaksanız** Express API’sini kalıcı diski olan ve sürekli çalışan bir sunucuda tutabilirsiniz. [Vercel Functions dosya sistemi](https://vercel.com/docs/functions/runtimes#file-system-support) yerel SQLite veritabanı için kalıcı depolama sağlamaz. Arayüzü ayrı yayımlarken yalnızca istemci dosyalarını sunun, `/api/*` isteklerini [aynı alan adı üzerinden API’ye yönlendirin](https://vercel.com/docs/routing/rewrites) ve sunucudaki `PUBLIC_URL` değerini tarayıcıda açılan HTTPS adresiyle eşleştirin.
+**Dönem projesi sunumu** için [parola korumalı değerlendirme kurulumunu](docs/DAGITIM.md#dönem-projesi-için-parola-korumalı-değerlendirme-kurulumu) kullanın. İlk kurulumda başvurusu açık bir kamp, devam eden yarışma ve sonuçları açıklanmış bir arşiv hazırlanır. Dokuz hesabın parolaları kurulumda üretilir. Yönetici hesabı ayrıdır.
+
+**[Vercel kurulumu](docs/VERCEL.md)** arayüzü Vercel’de, sürekli çalışan API’yi kalıcı diskli sunucuda tutar. Vercel’de `JAM_API_ORIGIN`, API sunucusunda `JAM_DOMAIN` ve `JAM_PUBLIC_DOMAIN` tanımlanır. Yayından sonra `npm run check:live -- https://kamp.example.org` komutuna kendi adresinizi verin. Bu örnek URL teslim adresi olarak kullanılamaz.
 
 ## Belgeler
 

@@ -38,3 +38,14 @@ DATABASE_PATH=data/ikinci-gosterim.sqlite PORT=4174 PUBLIC_URL=http://127.0.0.1:
 ```
 
 [İkinci oturumdaki Kış Jam’i sayfasını açın](http://127.0.0.1:4174/?event=kis#/jam). Bu sayfadaki diğer bağlantılar ilk sunucunun 4173 portuna gider.
+
+## İnternet üzerinden değerlendirme
+
+[Değerlendirme kurulumunda](DAGITIM.md#dönem-projesi-için-parola-korumalı-değerlendirme-kurulumu) örnek rol seçimi kapalıdır. Kurulumda oluşturulan özel listedeki e-posta ve parolayla giriş yapın. Bu listedeki dokuz hesap katılımcı, eğitmen, yardımcı eğitmen, iki jüri, iki organizatör, başvurusu olan öğrenci ve yeni adayı kapsar. Sistem yöneticisi ayrıca oluşturulur.
+
+- Yeni adayla Jam Adası için başvuru gönderin. İki organizatörle farklı tarayıcı profillerinden puan verin. Değişen başvurunun eski inceleme ekranından onaylanamadığını doğrulayın.
+- Davet edilen adayla **Başvuru durumum** ekranında yanıt verin. Örnek adreslere dış posta gönderilmez. Katılımcı rolünün yalnızca ilgili kampta açıldığını kontrol edin.
+- Kış Jam’i teslim penceresinde sürümü kesinleştirin. İki jüri hesabı farklı puanlar kaydetsin. Sonuçların ilan saatinden önce ziyaretçiye gösterilmediğini kontrol edin.
+- 2026 arşivini ziyaretçi olarak açın. Örnek belgeyi doğrulayın. Yeni kamp taslağına geçtiğinizde arşivin verileri ve görünümü korunur.
+
+Bu ortamda örnek başvuru ve yarışma süreleri ilk açılışa göre belirlenir. Yerel denemedeki sabit tarihler ve 24 saatlik süre yalnız geliştirme ortamına aittir.

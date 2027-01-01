@@ -1,6 +1,6 @@
 # Jam Adası · İlişkisel veri modeli
 
-Şema, okunabilirlik için iş alanlarına ayrılmıştır. Birden çok diyagramda aynı adla görünen kutular aynı tabloyu temsil eder. Çizgilerin üzerindeki adlar yabancı anahtar sütunlarını gösterir. `||` tam bir kayıt, `o|` sıfır veya bir kayıt, `o{` sıfır veya daha fazla kayıt anlamına gelir. Örneğin bir kullanıcının birçok oturumu olabilir ve her oturum tek bir kullanıcıya aittir.
+Şema, okunabilirlik için iş alanlarına ayrılmıştır. Birden çok diyagramda aynı adla görünen kutular aynı tabloyu temsil eder. Çizgilerin üzerindeki adlar yabancı anahtar sütunlarını gösterir. `||` tam bir kayıt, `o|` (solda `|o`) sıfır veya bir kayıt, `o{` sıfır veya daha fazla kayıt anlamına gelir. Örneğin bir kullanıcının birçok oturumu olabilir ve her oturum tek bir kullanıcıya aittir.
 
 Kimlikler çoğunlukla tamsayıdır. Etkinlik anahtarı `events.id` metindir. Yıl benzersiz anahtar değildir. Etkinlik ve ders günleri `YYYY-MM-DD` olarak, süre sonları ve kayıt zamanları Unix zamanından itibaren milisaniye olarak tutulur. Para alanları kuruştur.
 
@@ -52,7 +52,8 @@ erDiagram
 - `users.email` büyük ve küçük harf ayrımı olmadan benzersizdir. Oturum ve işlem anahtarları özetleriyle tutulur. `auth_keys.user_id` benzersiz olduğundan aynı hesabın bir etkinleştirme veya sıfırlama anahtarı bulunabilir.
 - `roles` çoktan çoğa üyeliği taşır. Birincil anahtarın üç alanı birlikte benzersizdir. Bir etkinliğin birden çok organizatörü ve bir kullanıcının birden çok rolü olabilir. Sistem yöneticiliği `users.admin` alanındadır.
 - `events` üzerinde `deadline <= start <= end` koşulu vardır. `freeze_archived_event` ve `keep_archived_event` tetikleyicileri arşivlenen etkinlik satırının güncellenmesini ve silinmesini engeller. `archive_credits` arşiv anındaki katılımcı sayısını ve görevli özetini saklar.
-- İki bağımsız tablo başka kayda bağlanmaz. `auth_limits.bucket` deneme sayacının anahtarıdır. `migrations.name` uygulanmış şema geçişlerini ve demo işaretini tutar.
+- `events.config` içinde `customColor` ve `color` etkinliğin vurgu rengini belirler. Varsayılan değerler `false` ve `#ffd05b` olur. Bu ayar gizli yarışma konusundan bağımsızdır.
+- İki bağımsız tablo başka kayda bağlanmaz. `auth_limits.bucket` deneme sayacının anahtarıdır. `migrations.name` uygulanmış şema geçişlerini tutar. Örnek veritabanlarında ayrıca `demo` veya `evaluation` işareti bulunur. Bu iki işaret gerçek üretim veritabanında bulunmaz.
 - `files` için birincil anahtar sunucunun ürettiği kimliktir. `length(content) = size` ve `1 <= size <= 41943040` denetlenir. Sunucu kullanım amacına göre daha düşük sınırlar uygular.
 
 ## 2. Başvuru, doğrulama ve bağımsız inceleme
@@ -65,6 +66,7 @@ erDiagram
     events ||--o{ applications : event_id
     users ||--o{ applications : user_id
     files |o--o{ applications : transcript
+    applications ||--o| admission_memberships : application_id
     applications ||--o{ admission_reviews : application_id
     users ||--o{ admission_reviews : reviewer
     applications {
@@ -78,6 +80,13 @@ erDiagram
         INTEGER verified
         TEXT status
         INTEGER expires_at
+        INTEGER revision
+    }
+    admission_memberships {
+        INTEGER application_id PK, FK
+        TEXT activation_hash UK
+        INTEGER created_at
+        INTEGER activated_at
     }
     admission_reviews {
         INTEGER application_id PK, FK
@@ -93,9 +102,13 @@ erDiagram
 | `admission_drafts` | `(event_id, user_id)` başına tek taslak. Form aşaması ve tamamlanmamış cevaplar JSON olarak saklanır. |
 | `applications` | Hem `(event_id, user_id)` hem de `(event_id, student_no)` benzersizdir. Aynı öğrenci farklı yıllarda veya aynı yıldaki başka bir etkinlikte başvurabilir. |
 | `applications` | Not ortalaması 0–4, sınıf 0–6 aralığındadır. `track` yalnız `programmer` veya `designer` olabilir. Transkript silinirse bağlantı `NULL` olur ve geçmiş karar korunur. |
+| `applications.revision` | Başvuru sürümü 1’den başlar. Aday her güncelleme gönderdiğinde sunucu sürümü artırır. Önceki sürüme yönelik doğrulama, değerlendirme veya karar reddedilir. |
+| `admission_memberships` | Başvuru başına en fazla bir katılım kaydı bulunur. Başvuru silinirse kayıt da silinir. Etkinleşme tarihi ve anahtar özeti aynı anda dolu olamaz. |
 | `admission_reviews` | Aynı organizatör aynı başvuruya ikinci bir inceleme satırı ekleyemez. Tek inceleme puanı 0–100 aralığındadır. Öncelik puanları sıralama sorgusunda eklenir. |
 
 `users.verified` e-posta hesabının doğrulanmasını, `applications.verified` organizatörün öğrenci durumunu incelemesini gösterir. Kontenjan birden fazla satırın toplamına bağlıdır. Sunucu, davet işlemi içinde ilgili alandaki davet ve kesin kayıtları birlikte sayar.
+
+[Başvuru geçişi](../server/migrations/005_admission.sql) eski açık davetleri de katılım kaydına bağlar. `activation_hash` davet anahtarının 64 karakterlik SHA-256 özetidir. Süre sonu `applications.expires_at` alanındadır. Kabulde özet temizlenir ve `activated_at` yazılır. Ret veya zaman aşımında bekleyen katılım kaydı silinir. Anahtarı iptal edilmiş açık davet, doğrulanmış aday hesabından yanıtlanabilir.
 
 ## 3. Eğitim, yoklama ve hakediş
 
@@ -114,6 +127,7 @@ erDiagram
     users ||--o{ attendance_history : actor_id
     lessons ||--o{ lesson_materials : lesson_id
     users ||--o{ lesson_materials : user_id
+    lesson_materials ||--o| lesson_material_types : material_id
     lessons ||--o{ lesson_questions : lesson_id
     users ||--o{ lesson_questions : user_id
     users |o--o{ lesson_questions : answered_by
@@ -122,6 +136,8 @@ erDiagram
 ```
 
 `activities` programdaki ders dışı etkinlikleri, `lessons` yoklamaya tabi oturumları tutar. Her iki tabloda kendi içinde `(event_id, day, time, room)` benzersizdir. `lesson_staff`, `attendance` ve `lesson_feedback` tablolarında anahtar `(lesson_id, user_id)` çiftidir. Bir kişi aynı derste ikinci kez yoklama kaydı oluşturamaz. Düzeltmeler, aynı çifte bağlı `attendance_history` satırlarına önceki durum, yeni durum, işlemi yapan kişi ve gerekçeyle yazılır.
+
+Bir materyalin `lesson_material_types.kind` alanı `note`, `source`, `slides`, `pdf`, `video` veya `link` olabilir. Tür kaydı olmayan eski materyaller `note` olarak okunur. Materyal silinirse türü de silinir. `lesson_materials.file_id` benzersizdir. Dosya, etkinlik ve sahip eşleşmesini sunucu kontrol eder.
 
 `lesson_qr.lesson_id` birincil anahtardır. Yeni QR aynı dersin önceki kodunu değiştirir. `learning_settings` QR süresini 15–900 saniye, devam eşiğini ve geç katılım kredisini 0–100 aralığında sınırlar. `lesson_credits` arşivlenen bir ders için görevli adlarının baş harflerini ve rollerini saklar.
 
@@ -149,7 +165,7 @@ erDiagram
     }
 ```
 
-`pay_rates` anahtarı `(event_id, user_id, role)` olduğundan aynı kişinin eğitmen ve yardımcı tarifeleri ayrılabilir. `payments` satırı ilgili ders atamasına bağlıdır. Onaydan itibaren süre ve tarife zorunludur. `amount` veritabanının hesapladığı saklanan sütundur. Bekleyen kayıtta sıfırdır. Diğer durumlarda `(minutes × rate + 30) / 60` tamsayı bölmesiyle en yakın kuruşa yuvarlanır. Ödendi durumunda tarih ve açıklama bulunmalıdır.
+`pay_rates` anahtarı `(event_id, user_id, role)` olduğundan aynı kişinin eğitmen ve yardımcı tarifeleri ayrılabilir. `payments` satırı `(lesson_id, user_id)` ile ders atamasına, `event_id` ile etkinliğe bağlanır. Dersin aynı etkinliğe ait olduğunu ve görev eşleşmesini sunucu denetler. Onaydan itibaren süre ve tarife zorunludur. `amount` veritabanının hesapladığı saklanan sütundur. Bekleyen kayıtta sıfırdır. Diğer durumlarda `(minutes × rate + 30) / 60` tamsayı bölmesiyle en yakın kuruşa yuvarlanır. Ödendi durumunda tarih ve açıklama bulunmalıdır.
 
 ## 4. Fikirler ve takımlar
 
@@ -175,6 +191,7 @@ erDiagram
 ```
 
 - `jam_settings.theme` gizli yarışma konusudur. Etkinliğin herkese açık görsellerinden ayrı tutulur. `idea_cards` anahtarı `(event_id, user_id)` çiftidir.
+- [Fikir alanları geçişi](../server/migrations/002_jam_prompts.sql) ile `jam_settings.prompts` en fazla altı özel alan içeren bir JSON dizisidir. En az bir standart ya da özel alan gerekir. `idea_cards.payload` içindeki `answers` yanıtları alan UUID’sine göre tutar.
 - `team_members` aynı çifti birincil anahtar olarak kullanır. `(event_id, team_id)` ikilisi `teams(event_id, id)` kaydına bağlanır. Böylece başka etkinliğin takımıyla ilişki kurulamaz. `active_team_name` yalnız etkin takımların aynı etkinlikte aynı adı almasını engeller.
 - Katılımcı rolü kaldırılınca `revoke_membership` ilgili takım üyeliğini siler. `unassign_departed_tasks` ayrılan üyeye atanmış görevleri tekrar sahipsiz hâle getirir. `team_history` oluşturma ve değişiklik anındaki kadroyu saklar.
 
@@ -189,6 +206,8 @@ erDiagram
     users ||--o{ submission_credits : user_id
     submissions ||--o{ submission_assets : submission_id
     files ||--o{ submission_assets : file_id
+    submissions ||--o| submission_trailers : submission_id
+    files ||--o{ submission_trailers : file_id
     events ||--o| game_policies : event_id
     submissions ||--o{ game_reviews : "event_id, submission_id"
     users ||--o{ game_reviews : judge_id
@@ -212,8 +231,11 @@ erDiagram
 | `submissions_final` ve `CHECK(published <= final)` | Takımın en fazla bir kesin sürümü olabilir. Yalnız kesin sürüm yayımlanabilir. |
 | `submission_credits(submission_id, user_id)` | Teslim anındaki kişi ve görev bilgisi korunur. Ödül belgeleri hazırlanırken bu kadro kullanılır. |
 | `submission_assets(submission_id, kind, position)` | Kapak, sıralı ekran görüntüleri ve oyun dosyası sürüme bağlanır. Aynı dosya birden fazla sürümde kullanılabilir. |
+| [`submission_trailers`](../server/migrations/003_submission_trailers.sql) | Her sürüm en fazla bir yüklenmiş tanıtım videosuna bağlanır. Aynı takımın sürümleri dosyayı paylaşabilir. Harici video adresi `submissions.video` alanında kalır. |
 | `game_reviews(event_id, submission_id, judge_id)` | Her jüri üyesinin bağımsız puan kartı vardır. `protect_final_review` kesinleşmiş satırın güncellenmesini engeller. |
 | `game_votes(event_id, user_id)` | Bir kullanıcı etkinlikte tek oy kullanabilir. Farklı iki oyuna eş zamanlı oy vermek ikinci bir satır oluşturmaz. |
+
+`submission_file_links` görünümü `submission_assets` ile `submission_trailers` satırlarını `UNION ALL` ile birleştirir. Dosya erişimi ve kullanılmayan yüklemelerin temizliği bu görünümü kullanır. Jürinin puanlayabileceği teslimler, mevcut takım üyeliği ve teslim anındaki katkı kayıtları birlikte kontrol edilerek belirlenir.
 
 ## 6. Bildirim, sosyal alan ve belgeler
 
@@ -233,7 +255,9 @@ erDiagram
     users |o--o{ certificates : revoked_by
 ```
 
-Bir duyurunun okunma kaydı `(announcement_id, user_id)` çiftiyle belirlenir. `notifications` içinde boş olmayan `dedupe` anahtarı etkinlik ve kullanıcıyla birlikte benzersizdir. Aynı hatırlatmanın iki kez oluşturulmasını önler. `mail_outbox` bağımsız gönderim durumunu ve deneme sayısını tutar. Belge numarası `certificates.code` birincil anahtardır. İptal edilen belge `(event_id, user_id, role, award)` benzersizliğini korur.
+Bir duyurunun okunma kaydı `(announcement_id, user_id)` çiftiyle belirlenir. `notifications` içinde boş olmayan `dedupe` anahtarı etkinlik ve kullanıcıyla birlikte benzersizdir. Aynı hatırlatmanın iki kez oluşturulmasını önler. Yeni ve başarısız gönderimler `mail_outbox` içinde durum ve deneme sayısıyla izlenir. `private=1` olan şifreli iletilerde boş konu hesap işlemlerini, dolu konu katılım davetini ayırır. Davet bağlantısı uygulama içindeki bildirime eklenmez.
+
+[Belge ayarlarında](../server/migrations/004_certificate_rules.sql) `certificate_settings.minimum` katılımcı devam yüzdesidir. `NULL` etkinlik eşiğini kullanır. `instructor_minimum`, `assistant_minimum` ve `jury_minimum` alanları 1–100 arasında tamsayıdır ve 100’den başlar. Belge numarası `certificates.code` birincil anahtardır. İptal edilen belge `(event_id, user_id, role, award)` benzersizliğini korur.
 
 ```mermaid
 erDiagram
@@ -267,7 +291,7 @@ erDiagram
     users ||--o{ ops_tasks : person
 ```
 
-Sponsor adı aynı etkinlikte benzersizdir. Bir sponsorun nakit veya ayni katkısı olmalıdır. `budget_items.amount` pozitif tutulur ve `kind` alanı gelir ile gideri ayırır. `ops_single_workspace` kısmi indeksi aynı etkinlikte aynı konum ve adla iki çalışma alanı kaydedilmesini engeller. Eğitim maliyeti hakediş kayıtlarından alınır.
+Sponsor adı aynı etkinlikte benzersizdir. Bir sponsorun nakit veya ayni katkısı olmalıdır. `budget_items.amount` pozitif tutulur ve `kind` alanı gelir ile gideri ayırır. `ops_single_workspace` kısmi indeksi aynı etkinlikte aynı konum ve adla iki çalışma alanı kaydedilmesini engeller. `ops_inventory.version` eş zamanlı güncellemelerde eski kayıtla işlem yapılmasını önler. Ekipmanın bir bölümü tahsis edilirse aynı işlem içinde kaynak miktarı azaltılır ve ayrı bir satır açılır. `team_id` boşsa ekipman ortak stoktadır. Eğitim maliyeti hakediş kayıtlarından alınır.
 
 ## Normalizasyon ve denetim
 

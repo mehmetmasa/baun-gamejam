@@ -2,6 +2,8 @@
 
 Bu kurulum tek sunucuda bir uygulama örneği çalıştırır. Caddy, HTTPS isteklerini iç ağdaki Node.js uygulamasına iletir. Uygulama SQLite veritabanını ve yüklenen dosyaları `database` biriminde tutar. Ayrı bir FreshClam hizmeti, ClamAV imzalarını `definitions` biriminde günceller. Uygulama bu birimi salt okunur bağlar.
 
+Arayüzü ayrı yayımlamak için önce [Vercel kurulumundaki](VERCEL.md) iki alan adını belirleyin. Değerlendirme kurulumu için aşağıdaki üretim başlatma komutları yerine sayfanın sonundaki ilk açılış adımlarını kullanın.
+
 ## İlk kurulum
 
 1. Docker Engine ve Docker Compose bulunan bir sunucuda proje klasörünü açın. Alan adının DNS kayıtlarını sunucuya yönlendirin. Caddy için TCP 80 ve 443’ü, HTTP/3 kullanılacaksa UDP 443’ü açın. Uygulamanın 4173 portunu dışarıya açmayın.
@@ -17,7 +19,8 @@ openssl rand -hex 32
 
 | Değişken | Değer ve kullanım |
 | --- | --- |
-| `JAM_DOMAIN` | Yalnızca sunucu adı. Compose bundan `https://` ile başlayan `PUBLIC_URL` değerini oluşturur. |
+| `JAM_DOMAIN` | Yalnızca sunucu adı. Caddy bu alanı dinler. |
+| `JAM_PUBLIC_DOMAIN` | Ayrı arayüzün alan adı. Boşsa Compose, `PUBLIC_URL` için `JAM_DOMAIN` kullanır. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | İlk açılışta sistem yöneticisinin e-posta adresi ve en az 12 karakterli benzersiz parolası. İlk girişten sonra kaldırılır. |
 | `STUDENT_DOMAINS` | BAÜN tarafından onaylanan öğrenci e-posta alanları. Birden fazla alan için virgül kullanın. Örnek dosyadaki alanı kurumla doğrulayın. |
 | `MAIL_FROM`, `SMTP_URL` | Göndermeye yetkili olduğunuz adres ve sağlayıcının TLS bağlantı adresi. Örnek biçim `smtps://kullanici:parola@smtp.example.org:465`. Kullanıcı adı ve paroladaki özel karakterleri URL için kodlayın. |
@@ -76,3 +79,26 @@ Ortam değişkenlerini hizmet yöneticisi üzerinden sağlayın. Uygulama kendi 
 | `PUBLIC_URL` | Uygulamanın dışarıdan erişilen tam HTTPS adresi. Doğrulama bağlantıları ve QR kodları bu adresi kullanır. |
 | `DATABASE_PATH` | `/app/data/production.sqlite`. Yazılabilir, kalıcı bir dizin seçin. Geliştirme ve üretim veritabanlarını ayrı tutun. |
 | `CLAMSCAN_PATH` | `/usr/bin/clamscan`. Tarama süreci uygulama kullanıcısıyla çalışır. |
+
+## Dönem projesi için parola korumalı değerlendirme kurulumu
+
+Bu kurulumda uygulama üretim ayarlarıyla çalışır. Değerlendiriciye dokuz örnek hesabın parolaları ayrı olarak verilir. Yönetici ilk kurulumda kendi kimliğiyle açılır. Ziyaretçiler oturum açmadan genel sayfaları görebilir. Gerçek öğrencilerin kayıtları için ayrı bir sunucu ve veri birimi kullanın.
+
+1. Yukarıdaki ilk kurulum adımlarını tamamlayın. İlk açılıştan **önce** `.env` içinde `JAM_MODE=evaluation` ayarlayın. `EVALUATION_DAYS` için sunum tarihini kapsayan 1–120 gün arasında bir değer seçin. Varsayılan 30 gündür.
+2. Proje kökünde Node.js ve npm ile aşağıdaki komutları çalıştırın. Üretim ortamı değişkenlerini kabuk geçmişine yazmayın.
+
+```sh
+umask 077
+npm ci
+npm run evaluation:prepare
+docker compose --env-file .env --env-file data/evaluation-setup/bootstrap.env config --quiet
+docker compose --env-file .env --env-file data/evaluation-setup/bootstrap.env up -d --build --wait
+```
+
+3. Oluşturulan `data/evaluation-setup/hesaplar.tsv` dosyasını özel bir parola kasasına aktarın. İlk kurulumdaki `bootstrap.env` yalnızca parola özetlerini içerir. İkisini de gizli tutun. Hazırlama komutu var olan dosyaların üzerine yazmaz. Bu dosyaları GitHub’a veya teslim ZIP’ine eklemeyin.
+4. Yönetici ve örnek hesaplardan biriyle oturum açın. `ADMIN_EMAIL` ve `ADMIN_PASSWORD` değerlerini `.env` içinden çıkarın. **JAM_MODE=evaluation kalmalı.** `docker compose up -d --force-recreate --no-deps --wait app` komutuyla ilk açılış özetlerini kaldırın. Tekrar giriş yapıp kayıtların korunduğunu doğrulayın. Özel kopyaları güvenle sakladıktan sonra sunucudaki ilk kurulum dosyalarını kaldırın.
+5. Gerçek HTTPS adresinizle `npm run check:live -- https://kamp.example.org` komutunu çalıştırın. Bu komut genel sayfayı, HTTPS başlıklarını, API’yi, başvurusu açık kampı, eğitimi veya devam eden yarışmayı ve arşivi kontrol eder. Özel rol akışları için [demo adımlarını](DEMO.md) uygulayın. Posta ve dosya taramasını ayrıca doğrulayın.
+
+Bu modda veritabanı `/app/data/evaluation.sqlite` olur. Jam Adası başvurusu ve Kış Jam’i teslim penceresi ilk kurulum tarihine göre açılır. Yeniden başlatma bunları uzatmaz. Örnek kullanıcılar için `@example.test` alanına posta gönderilmez. Uygulama içi bildirimleri ve **Başvuru durumum** ekranını kullanın. Gerçek posta teslimini yalnızca kurumun yetkilendirdiği bir deneme adresinde ve sentetik belgelerle kontrol edin.
+
+Gerçek kamp kurulumunda `JAM_MODE=production` ve `/app/data/production.sqlite` kullanılır. Bu ortamın başlangıç verisi tek etkinlikten oluşur. Her iki üretim seçeneğinde de parolasız giriş kapalıdır. Hatalı veritabanı seçimi açılış, yedekleme, geri yükleme ve özel belge temizlemede reddedilir.

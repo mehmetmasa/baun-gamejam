@@ -1,5 +1,13 @@
 # Sürüm notları
 
+## 1.1.0 · 2 Ocak 2027
+
+- Başvuru alanlarının zorunluluğu yönetilebilir. Değişen transkript için yeniden inceleme gerekir. Davetlerde tek kullanımlık süreli üyelik bağlantısı ve yedek akışı bulunur.
+- Atölye materyalleri, devam uyarıları, hakediş filtreleri, fikir kartı alanları, takım geçmişi, video yükleme ve sürüm teslimi genişletildi.
+- Jüri ilerlemesi, raporlar ve sertifikalarda ekip üyeliği denetleniyor. Bildirimler, sertifika eşikleri, albüm moderasyonu ve envanter tahsisi güncellendi.
+- Örnek kamplar Jam Adası paletini koruyor. Etkinlik ayarlarına isteğe bağlı, kontrast denetimli vurgu rengi eklendi. Menü düğmeleri, sayaç, alt bant ve dar ekrandaki sıralama ile davet penceresi düzeltildi.
+- [Parolalı değerlendirme kurulumu](docs/DAGITIM.md), [Vercel istemci paketi](docs/VERCEL.md), HTTPS ve SMTP sınamaları, [27 maddelik kontrol listesi](docs/TESLIM.md) eklendi. Kalıcı veritabanı güncellenirken önce [yedek alın](docs/YEDEKLEME.md). 002–005 geçişleri açılışta uygulanır.
+
 ## 1.0.2 · 1 Ocak 2027
 
 - Jam Adası paleti tüm etkinliklerde ve arşivde sabitlendi. Etkinlik ayarlarından renk seçimi kaldırıldı. Eski kayıtların görselleri ve arşiv verileri korundu.

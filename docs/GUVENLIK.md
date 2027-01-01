@@ -4,7 +4,31 @@
 
 İnceleme, uygulamadaki güvenlik kontrollerini ve bunları sınayan yerel testleri kapsar. Teslim paketi tek Node.js süreci ve yerel SQLite veritabanı için hazırlanmıştır. İnternete açık sunucu, gerçek öğrenci hesabı, kurumsal posta servisi ve canlı antivirüs imzaları bu incelemede kullanılmadı. Yerel testler bağımsız bir sızma testi veya mevzuata uygunluk denetimi yerine geçmez.
 
-**Demo ortamında yalnızca sentetik veri kullanın.** Örnek hesapların parolasız açılması ve deneme etkinleştirme bağlantısının ekranda görünmesi, yerel gösterim içindir. Üretimde `NODE_ENV=production` bu yolları kapatır. Uygulama, örnek veri içerdiğini işaretlediği bir veritabanını üretim için açmayı reddeder. `NODE_ENV=test` test verilerini bellekte tutar. İlk yönetici, HTTPS, SMTP, ClamAV ve ayrı veri birimi için [dağıtım kılavuzunu](DAGITIM.md) izleyin.
+## Ortamlar ve değerlendirme hesapları
+
+| Ortam | Veritabanının varsayılan yolu | Giriş ve kullanım |
+| --- | --- | --- |
+| Yerel gösterim | `data/development.sqlite` | Yalnız sentetik kayıtlar. Hızlı rol seçimi ve ekranda deneme bağlantısı yerel demoya özgüdür. |
+| Otomatik test | Bellek içi SQLite | Üretim ve kurtarma senaryolarında ayrıca geçici disk dosyaları kullanılır. |
+| `JAM_MODE=production` | `data/production.sqlite` | İlk yönetici ve bir başlangıç etkinliği ile açılır. Örnek hesap eklenmez. |
+| `JAM_MODE=evaluation` | `data/evaluation.sqlite` | Üç sentetik etkinlik ve ayrı parolalı rol hesapları oluşturulur. Yönetici ayrıca kurulur. |
+
+İki sunucu kurulumunda da `NODE_ENV=production` kullanılır. HTTPS, güvenli oturum çerezi, rol denetimi ve dosya taraması geçerlidir. Parolasız giriş kapalıdır. [Uygulama](../server/app.ts) ve [yedekleme aracı](../scripts/backup.ts), veritabanının ortam işaretini kontrol eder. Değerlendirmeyi ayrı bir sunucu adresinde, ayrı veri biriminde ve yalnız örnek verilerle yürütün. Gerçek öğrencilerin kayıtlarını veya belgelerini bu ortama taşımayın.
+
+1. [Dağıtım kılavuzundaki](DAGITIM.md) alan adı, yönetici, posta ve tarama ayarlarını hazırlayın. Değerlendirme sunucusunun `.env` dosyasında `JAM_MODE=evaluation` kalmalıdır. İlk kurulum için güvenilir bir makinede, eşitlenmeyen şifreli bir dizinde çalışın.
+
+   ```sh
+   umask 077
+   npm run evaluation:prepare
+   docker compose --env-file .env --env-file data/evaluation-setup/bootstrap.env up -d --wait --build
+   ```
+
+2. [Hazırlık aracı](../scripts/evaluation.ts) yalnız sahibine açık iki dosya üretir. `data/evaluation-setup/hesaplar.tsv` dokuz hesabın **açık parolalarını** içerir. `bootstrap.env` ilk yüklemede kullanılan parola özetlerini taşır. İkisini de Git'e, dağıtım paketine, destek kayıtlarına veya veritabanı yedeğine eklemeyin. Bu komut mevcut hesapların parolasını değiştirmez.
+3. Yönetici hesabıyla ve örnek bir rolle ayrı tarayıcı profillerinde giriş yapın. Örnek hesaplar sistem yöneticisi yetkisi almaz. Başvuru için yalnız önceden tanımlanan iki örnek aday `@example.test` istisnasından yararlanır. Bu alan adıyla genel kayıt yapılamaz. Bu adreslere SMTP ile posta gönderilmez. Daveti uygulama içindeki **Başvuru durumum** ekranından yanıtlayın.
+4. Girişleri doğruladıktan sonra `ADMIN_EMAIL`, `ADMIN_PASSWORD` ve varsa `EVALUATION_HASHES` değerlerini çalışma ayarlarından çıkarın. İlk yükleme dosyasını kullanmadan `docker compose --env-file .env up -d --force-recreate --no-deps --wait app` çalıştırın. Aynı üç etkinlik ve rol hesaplarının korunduğunu doğrulayın.
+5. Yalnız gereken hesapları değerlendiriciye özel, süreli bir paylaşım üzerinden iletin. Yönetici kimlik bilgilerini listeden ayrı tutun. Teslim alındığı doğrulanınca açık listeyi, yükleme dosyasını ve geçici kopyalarını kaldırın. Çöp kutusu, eşitlenmiş klasör, sürüm geçmişi ve anlık görüntüleri de kontrol edin. Silinen bir dosyanın tüm fiziksel kopyalarının yok olduğu varsayılamaz. Sızıntı şüphesinde ilgili hesapları devre dışı bırakın, oturumları iptal edin ve yeniden erişim vermeden önce parolaları değiştirin.
+
+`EVALUATION_DAYS` ilk kurulumdaki başvuru ve yarışma takvimini belirler. Varsayılanı 30 gündür. Bu süre hesapları kapatmaz ve verileri silmez. Gösterim bitince sistem yöneticisi erişimi ayrıca sonlandırmalıdır.
 
 ## Güven sınırları
 
@@ -31,7 +55,8 @@
 - Oturum 12 saatte sona erer. Çerez `HttpOnly`, `SameSite=Lax` ve `Path=/` ile ayarlanır. Üretimde adı `__Host-ada` olur ve `Secure` kullanılır. Sunucu oturum ve parola bağlantıları için 32 bayt rastgele değer üretir. Oturum ve anahtar tablolarında yalnız SHA-256 özetleri tutulur.
 - Üretim HTTPS gerektirir. Önerilen kurulumda TLS bağlantısını Caddy sonlandırır. `TRUST_PROXY=1` yalnız bu tek vekil üzerinden erişilen uygulama içindir. API sınırı test dışında IP başına dakikada 360 istektir. Sağlık denetimi bu sınırın dışında kalır. JSON gövdesi en fazla 256 KiB olabilir.
 - Helmet başlıkları, içerik türünün tarayıcı tarafından yeniden yorumlanmasını ve ana sayfanın başka bir çerçevede açılmasını sınırlar. API yanıtları normalde `private, no-store` ile döner. Uygulama kökünden yalnız tanımlanmış giriş dosyaları ile `assets` ve `pages` dizinleri sunulur.
-- Özel e-posta kuyruğunda alıcı ve tek kullanımlık bağlantı içeren ileti AES-256-GCM ile şifrelenir. Anahtar `MAIL_SECRET` değerinden türetilir. Özel işlerin gövdesi organizatör ekranına gitmez. Gönderilen iletinin gövdesi temizlenir. Normal bildirim metinleri veritabanında okunabilir.
+- Hesap etkinleştirme bağlantısı ile [etkinlik katılım daveti](../server/admission.ts) ayrı kayıtlardır. Davetin süresi etkinliğin yanıt süresine bağlıdır. Bağlantı yalnız davet edilen doğrulanmış adayın oturumuyla kullanılabilir. Katılım onayı etkinlik rolünü açar. Yanıt veya süre aşımı eski davet bağlantısını geçersiz kılar.
+- Özel e-posta kuyruğunda alıcı ve tek kullanımlık bağlantı içeren ileti AES-256-GCM ile şifrelenir. Anahtar `MAIL_SECRET` değerinden türetilir. Organizatör davetin konusunu ve teslim durumunu görebilir. Bağlantı ve özel ileti gövdesi bu ekrana gitmez. Gönderilen iletinin gövdesi temizlenir. Normal bildirim metinleri veritabanında okunabilir.
 - `audit_log` kritik işlemlerin zamanını, etkinliğini, varsa işlemi yapan kullanıcıyı ve sınırlı işlem ayrıntısını saklar. Transkript okumaları da kayıt altındadır. Parola, çerez, bağlantı anahtarı ve belge içeriğini loglara, ekran görüntülerine veya destek mesajlarına eklemeyin. Genel hata yanıtlarında yığın izi gösterilmez.
 
 ## Dosya yükleme ve oyun yalıtımı
@@ -59,23 +84,40 @@
 
 **Tarayıcıda kalan bilgiler.** Yeni arayüz görünüm, rol tercihi ve oyun yer imleri için yerel depolamayı kullanır. Önceki prototip ile aynı adreste çalıştırıldığında eski tarayıcı kayıtları sunucuya taşınmaz. Paylaşılan cihazlarda eski başvuru taslaklarını ve indirilen raporları ayrıca kontrol edin.
 
-**Temizlik.** Sunucu başlangıçta ve günde bir kez, iş kaydına veya başvuru taslağına bağlanmamış 24 saatten eski dosyaları temizler. [Arşiv temizleme aracı](../scripts/purge-private.ts) varsayılan olarak bitişinin üzerinden 365 günden fazla geçen arşivleri kapsar. Kurumun belirlediği gün sayısı `PRIVATE_RETENTION_DAYS` ile değiştirilebilir. Aracı doğru `DATABASE_PATH` ile bakım sırasında çalıştırın. Önce aday etkinlikleri ve kayıt sayılarını kontrol edin.
+### Saklama ve silme planı
+
+Kurum, veri grubuna göre saklama süresini ve istisnaları onaylar. Aşağıdaki süreler yazılımın davranışı veya önerilen işletim uygulamasıdır. Kurumun onayladığı süreleri, sorumluları ve sonraki kontrol tarihini işletim kaydında tutun.
+
+| Veri grubu | Zaman ve sorumlu | Uygulama ve işlem |
+| --- | --- | --- |
+| Bağlantısız yüklemeler | Sunucu başlangıcında ve günde bir kez | Sunucu hiçbir kayda veya sahibinin başvuru taslağına bağlı olmayan, 24 saatten eski dosyaları temizler. |
+| Posta kuyruğu | Posta görevi çalıştıkça | Süresi dolan özel hesap işleri silinir. Süresi biten iletilerin gövdeleri temizlenir. Normal gönderim ve davet geçmişi 180 gün sonra silinir. Uygulama içi bildirimler ayrı tutulur. |
+| Transkript ve başvuru taslağı | Sistem yöneticisi, arşiv bitiş tarihinden itibaren varsayılan 365 gün geçince | Aşağıdaki bakım komutu ile ön izleme ve onaylı silme yapılır. Otomatik zamanlayıcı yoktur. |
+| Başvuru bilgisi, iletişim, puanlar, hesap ve medya | Organizatör her dönem sonunda kullanım amacını ve erişimleri gözden geçirir | Gereksiz erişimleri kapatır. Süresi dolan kayıtlar için yetkili işletmeci, arşiv ve tekrar başvuru ilişkilerini kontrol ederek silme veya anonimleştirme planlar. Toplu otomatik silme yoktur. |
+| Ücret, ödeme ve denetim kayıtları | Mali işler ve sistem yöneticisi kurumun saklama takvimine göre inceler | Süre dolana kadar erişim yetkili kişilerle sınırlıdır. İmha kararı ayrıca kaydedilir. Arşiv temizleme komutu bu satırları korur. |
+| Dışa aktarımlar ve yedekler | Raporu alan kişi iş bitiminde, yedek sorumlusu her yedek çevriminde | Geçici indirmeleri kaldırın. [Yedek takvimine](YEDEKLEME.md) göre süresi dolan bağımsız kopyaları ve geri yükleme öncesi kopyaları ayrıca imha edin. |
+| Değerlendirme verileri | Sunucu sorumlusu gösterim sonunda | Örnek hesapları kapatın ve paylaşım bağlantılarını iptal edin. Gerekli inceleme süresi dolunca yalnız bu ortama ait veritabanı, dosyalar, geçici kopyalar ve yedekleri imha edin. |
+
+### Arşiv bakımının doğrulanması
+
+[Arşiv temizleme aracı](../scripts/purge-private.ts) için kurumun onayladığı gün sayısını `PRIVATE_RETENTION_DAYS` ile belirtin. Bakım sırasında önce `DATABASE_PATH` ve ortamı kontrol edin. Compose kurulumunda aşağıdaki komut yalnızca etkilenecek etkinlikleri ve kayıt sayılarını listeler.
 
 ```sh
-node --import tsx scripts/purge-private.ts
+docker compose exec -T -e PRIVATE_RETENTION_DAYS=365 app node --import tsx scripts/purge-private.ts
 ```
 
-Yalnız silme kararı verildiğinde aynı komuta `--apply` eklenir. Bu işlem ilgili taslak ve transkriptleri siler, başvuruların dosya bağını kaldırır ve sayıları denetim kaydına yazar. Başvurunun diğer alanları, geçmiş kararlar, hesaplar, finans ve denetim kayıtları kalır. Eski yedekler bu işlemle değişmez. Bu kayıtlar ve yedekler için ayrıca saklama ve imha takvimi belirlenmelidir.
+Silme kararı kayıtlıysa ve listedeki tüm etkinlikler kapsama giriyorsa aynı komutun sonuna `--apply` ekleyin. İşlem başvuruların dosya bağını kaldırır, taslaklarla transkriptleri siler ve sayıları `retention.purge` kaydına yazar. Ön izlemeyi tekrarlayın. İmha kaydına kişi bilgisi yerine tarih, sorumlu, veri grubu, etkinlik ve işlem sayısını yazın. Eski yedekler değişmez. Geri yüklemede aynı silme kararlarını yeniden uygulayın.
 
 ## Teslimde doğrulama ve kalan sınırlar
 
-Proje kökünde `npm run check` ve `npm test` çalıştırın. HTML5 yalıtımını yüklü Chrome ile ayrıca sınayın.
+Proje kökünde `npm run check` ve `npm test` çalıştırın. [Değerlendirme testi](../tests/evaluation.test.ts) özel dosya izinlerini, farklı rol parolalarını, üç etkinliği, kapalı hızlı girişi ve ortam ayrımını denetler. [Yerel TLS testi](../tests/https-mail.integration.ts) geçici sertifikayla HTTPS ve SMTPS üzerinden kayıt ve etkinleştirmeyi sınar. Oyun yalıtımı testi için Chrome gerekir.
 
 ```sh
+npm run test:tls
 NODE_ENV=test node --import tsx --test tests/submission.e2e.ts
 ```
 
 - Üniversite e-posta alanlarının güncelliği kurum tarafından doğrulanmalıdır. OBS bağlantısı yoktur. Aktif öğrenciliği organizatör belgeden kontrol eder.
 - Kısa ömürlü yoklama kodu fiziksel konumu kanıtlamaz. Halk oylamasının benzersizlik sınırı etkinlik ve doğrulanmış hesap çiftidir. Bir kişinin birden fazla doğrulanmış adrese sahip olması otomatik olarak saptanmaz.
 - Tek uygulama süreci için tutulan genel hız ve eş zamanlı yükleme sayaçları ayrı sunucular arasında paylaşılmaz. Yükü birden fazla örneğe dağıtmadan önce ortak kota ve görev koordinasyonu gerekir.
-- Gerçek sunucuda alan adı ve TLS, örnek hesapların kapalı olması, postanın doğru kişiye ulaşması, güncel imzalarla virüs taraması ve ayrı ortamda geri yükleme ayrıca doğrulanmalıdır. Bağımlılıkları kilit dosyasıyla kurun ve sürüm değişikliklerinde `npm audit --omit=dev` denetimini tekrarlayın.
+- Gerçek sunucuda alan adı ve TLS, parolasız girişin kapalı olması, yetkili deneme adresine posta teslimi, güncel imzalarla virüs taraması ve ayrı ortamda geri yükleme ayrıca doğrulanmalıdır. Bağımlılıkları kilit dosyasıyla kurun ve sürüm değişikliklerinde `npm audit --omit=dev` denetimini tekrarlayın.

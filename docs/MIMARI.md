@@ -27,7 +27,7 @@ flowchart LR
 | Veri erişimi | `server/base.ts`, `server/migrations/`, `admission-store.ts`, `learn-data.ts` | Bağlantıyı, parametre bağlamayı, işlem sınırlarını ve temel şemayı sağlar. Alan sorgularının bir bölümü ilgili modülün içindedir. |
 | Çalıştırma | `server/index.ts` | Dinleme adresini, ilk yönetici kurulumunu, zamanlanmış görevleri ve kapanış işlemini yönetir. Testler doğrudan `app.ts` içindeki Express uygulamasını kullanabilir. |
 
-Arayüz tarayıcının yerel ES modüllerini kullanır. Ayrı bir istemci derlemesi gerekmez. Tarayıcıda görünüm tercihleri, seçilen rol ve oyun yer imleri tutulabilir. Rol tercihi yalnızca oturumla gelen rol listesi içindeyse kullanılır. Başvuru, yoklama, puan, dosya, belge ve ücret kayıtlarının kaynağı sunucudur.
+Arayüz tarayıcının yerel ES modüllerini kullanır. Tek sunucuda ayrı bir istemci derlemesi gerekmez. [Vercel kurulumu](VERCEL.md) için `npm run build` izin listesindeki istemci dosyalarını `dist` dizinine kopyalar. Bu kurulumda yalnızca API sunucusu SQLite dosyasını açar ve zamanlanmış görevleri çalıştırır. Tarayıcıda görünüm tercihleri, seçilen rol ve oyun yer imleri tutulabilir. Rol tercihi yalnızca oturumla gelen rol listesi içindeyse kullanılır. Başvuru, yoklama, puan, dosya, belge ve ücret kayıtlarının kaynağı sunucudur.
 
 Sunucuda TypeScript, `strict` açıkken `npm run check` ile denetlenir. HTTP girdileri çalışırken Zod ile doğrulanır. `one<T>` ve `all<T>` sorgu sonuçları için tür belirtmeye izin verir. SQL sütun adlarının ve tüm dönüş tiplerinin doğruluğu derleyici tarafından garanti edilmez. Şema ile kod arasındaki uyumu entegrasyon testleri denetler.
 
@@ -36,8 +36,8 @@ Sunucuda TypeScript, `strict` açıkken `npm run check` ile denetlenir. HTTP gir
 1. Öğrenci, izinli alan adındaki adresine gönderilen tek kullanımlık bağlantıyla hesabını etkinleştirir. Organizatör ayrıca transkripti inceleyerek öğrenciliği doğrular. OBS bağlantısı yoktur. Yerel denemede sentetik hesaplar ve deneme bağlantıları kullanılır.
 2. PDF önce `files` tablosuna yüklenir. Başvuru gönderilirken sunucu aynı etkinliğe, doğru dosya türüne ve o oturumun sahibine ait olduğunu yeniden kontrol eder. Öğrenci açık dönemde incelemedeki başvuruyu güncellerse önceki doğrulama ve değerlendirmeler kaldırılır.
 3. Her organizatörün puanı ve notu ayrı kaydedilir. Sıralama, ağırlıklı puanların ortalamasına yapılandırılmış sınıf ve önceki yıl ret önceliklerini ekler. Eşit puanda önce gönderilen başvuru, sonra düşük kayıt kimliği öne çıkar. Liste sorgusu sunucuda filtrelenir ve 12 satırlık sayfalara bölünür.
-4. Organizatör davet gönderdiğinde `tx` önce yazma kilidini alır. Aynı alan için `invited` ve `accepted` durumlarının toplamını kontenjanla karşılaştırır. Uygunsa daveti, yanıt süresini ve bildirim kaydını birlikte yazar. Son yer için bekleyen ikinci işlem güncel sayıyı görür.
-5. Öğrenci kabul ederse mevcut hesaba bu etkinliğin `katilimci` rolü eklenir ve `aday` rolü kaldırılır. İkinci hesap açılmaz. Ret veya süre bitiminde aynı alandaki uygun yedeklerin sırası kontrol edilir. SMTP hatası gerçekleşmiş kabulü geri almaz.
+4. Organizatör davet gönderdiğinde `tx` önce yazma kilidini alır. Aynı alan için `invited` ve `accepted` durumlarının toplamını kontenjanla karşılaştırır. Yer varsa adayın hesabına bağlı bekleyen etkinlik üyeliğini, tek kullanımlık bağlantının özetini, yanıt süresini ve bildirim kaydını birlikte yazar. Son yer için bekleyen ikinci işlem güncel sayıyı görür.
+5. Aday kendi hesabıyla bağlantıdan veya durum sayfasından yanıt verir. Kabul ederse üyelik etkinleşir, anahtar tüketilir ve mevcut hesaba bu etkinliğin `katilimci` rolü eklenir ve `aday` rolü kaldırılır. İkinci hesap açılmaz. Ret veya süre bitiminde aynı alandaki uygun yedeklerin sırası kontrol edilir. SMTP hatası gerçekleşmiş kabulü geri almaz.
 
 Bu akışın kaynakları [başvuru işlemleri](../server/admission.ts), [sorgular](../server/admission-store.ts), [eş zamanlılık testleri](../tests/admission.test.ts) ve [tarayıcı testi](../tests/admission.e2e.ts) dosyalarındadır.
 
@@ -59,7 +59,7 @@ SQLite tek sunuculu kamp kurulumu için ayrı bir veritabanı hizmeti gerektirme
 
 **Hakediş.** Saatlik 45.000 kuruş ve onaylı 90 dakika için tutar 67.500 kuruştur. Onay sırasında tarife ve süre ödeme kaydına alınır. SQLite tutarı bu değerlerden hesaplar. Sonraki tarife güncellemesi geçmiş onayı değiştirmez. Gerekçeli bir süre düzeltmesi kaydın geçmişinde izlenebilir.
 
-**Jüri.** Bir ölçütün katkısı `(puan − alt sınır) × ağırlık / (üst sınır − alt sınır)` ile hesaplanır. Kesin puan kartlarının ortalaması sonuç puanıdır. Eşitlikte seçilen ölçütün ortalaması, ardından erken teslim zamanı ve teslim kimliği kullanılır. Genel sonuçlar duyuru saati geldiğinde sorguda hesaplanır. Arka plan hizmetinin bir sonuç satırı yazmasını beklemez.
+**Jüri.** Bir ölçütün katkısı `(puan − alt sınır) × ağırlık / (üst sınır − alt sınır)` ile hesaplanır. Kesin puan kartlarının ortalaması sonuç puanıdır. Oyunun ekibinde görev almış kişiler o oyun için jüri hesabının dışında kalır. Puanlanmamış oyunlara sıra verilmez. Eşitlikte seçilen ölçütün ortalaması, ardından erken teslim zamanı ve teslim kimliği kullanılır. Genel sonuçlar duyuru saati geldiğinde sorguda hesaplanır. Arka plan hizmetinin bir sonuç satırı yazmasını beklemez.
 
 ## Uzun işlemler ve dış bağımlılıklar
 
@@ -73,9 +73,10 @@ SQLite tek sunuculu kamp kurulumu için ayrı bir veritabanı hizmeti gerektirme
 
 ## Ortamlar ve geçişler
 
-- Geliştirmede varsayılan dosya `data/development.sqlite` olur. Örnek etkinlikler yalnızca boş veritabanına, demo açıkken yüklenir. `kis` etkinliğinin yarışma aralığı ilk yükleme zamanına göre belirlenir. Yeniden başlatma bu süreyi sıfırlamaz.
+- Geliştirmede varsayılan dosya `data/development.sqlite` olur. Yerel örnekler boş geliştirme veritabanına demo açıkken yüklenir. `kis` etkinliğinin yarışma aralığı ilk yükleme zamanına göre belirlenir. Yeniden başlatma bu süreyi sıfırlamaz.
 - `NODE_ENV=test` süreç başına bellek içi SQLite kullanır. Testler SMTP sunucusuna bağlanmadan gönderim davranışını sınayabilir.
 - Üretimde varsayılan dosya `data/production.sqlite` olur. Boş veritabanına başlangıç etkinliği eklenir ve yönetici ortam değişkenlerinden kurulur. Demo kimlikleri açılmaz. `DATABASE_PATH` ile kalıcı dosya seçilebilir. Uygulama demo işaretli veritabanını üretim için açmayı reddeder.
+- Değerlendirmede `NODE_ENV=production` ve `JAM_MODE=evaluation` ile ayrı `data/evaluation.sqlite` açılır. Yalnız ilk kurulumda üç etkinlik eklenir. Örnek hesaplar için ayrı parola özetleri gerekir. Parolasız giriş kapalıdır. [Kurulum](DAGITIM.md) ve [hesaplar](DEMO.md) bu ortamı açıklar.
 - Açılışta `server/migrations/` altındaki numaralı SQL dosyaları ad sırasıyla işlenir. Uygulananlar `migrations` tablosuna yazılır. Alan modülleri eksik tabloları ve indeksleri `install` içinde oluşturur. Mevcut tablo yapısını değiştirmek için yeni numaralı bir geçiş eklenmelidir. `CREATE TABLE IF NOT EXISTS` var olan tabloya sütun eklemez.
 
 ## İşletim sınırları

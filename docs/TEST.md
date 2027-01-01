@@ -1,14 +1,17 @@
 # Test ve performans raporu
 
-**1 Ocak 2027 · Jam Adası 1.0.2**
+**2 Ocak 2027 · Jam Adası 1.1.0**
 Yerel ortam macOS arm64, Node.js 22.23.4, npm 10.9.9, SQLite ve başsız Google Chrome. Yalnız sentetik kayıtlar kullanıldı. Gerçek kullanıcı veritabanına ve kurumsal hizmetlere istek yapılmadı.
 
 | Denetim | Sonuç |
 | --- | --- |
 | `npm run check` | TypeScript katmanında hata yok |
-| `npm test` | 92 geçti, 0 başarısız, 0 atlandı |
-| `npm run test:e2e` | 14 geçti, 0 başarısız, 0 atlandı |
-| `npm run test:ui` | 69 sayfa ve durum, 414 görünüm, 276 ekran görüntüsü, 0 uyarı |
+| `npm test` | 113 geçti, 0 başarısız, 0 atlandı |
+| `npm run test:e2e` | 17 geçti, 0 başarısız, 0 atlandı |
+| `npm run test:ui` | 110 sayfa ve durum, 880 görünüm ve 67.278 metin örneği, 0 uyarı |
+| `npm run test:contrast` | 126 görünümde alt bantta eşik ihlali yok. En düşük oran başlıkta 3,492∶1, metinde 5,122∶1. |
+| `npm run test:tls` | 2 geçti. Yerel HTTPS, SMTP, ayrı API ve güvenli oturum |
+| `npm run build` | İzin listesinde 105 istemci dosyası |
 | `npm run test:performance` | 672 ölçülen istek, beklenmeyen yanıt yok |
 | `npm audit --omit=dev` | Denetim tarihinde bilinen açık bildirilmedi |
 | SQLite bütünlük ve yabancı anahtar denetimleri | Hata yok. WAL yedeği ayrı bir geçici dosyaya geri yüklendi. |
@@ -52,7 +55,11 @@ Chrome senaryoları kayıt ve profil, başvuru ve davet, etkinlik oluşturma, e�
 EVIDENCE_DIR=tmp/ekranlar npm run test:e2e
 ```
 
-[Üretim testi](../tests/production.test.ts) geçici disk veritabanı, ayrı yönetici ve ters vekil başlığı kullanır. Şifresiz HTTP istekleri engellendi. Üretim çerezi, demo girişinin kapanması ve kaynakların istemciye sunulmaması kontrol edildi. TLS sertifikası, fiziksel telefon kamerası, gerçek SMTP, canlı GitHub profili ve güncel ClamAV imzaları bu testin kapsamında değildir. Compose yapılandırması doğrulandı. Docker imajı çalıştırma doğrulaması yapılmadı.
+[Üretim testi](../tests/production.test.ts) geçici disk veritabanı, ayrı yönetici ve ters vekil başlığı kullanır. Şifresiz HTTP istekleri engellendi. Üretim çerezi, demo girişinin kapanması ve kaynakların istemciye sunulmaması kontrol edildi. [Posta testi](../tests/https-mail.integration.ts) geçici sertifikayla HTTPS ve yerel TLS posta sunucusunu kullanır. Etkinleştirme iletisi alındı ve bağlantının ikinci kullanımı reddedildi. [Dağıtım testi](../tests/distribution.integration.ts) iki ayrı HTTPS sunucusunda gerçek istemci dosyalarını, yönlendirme kuralını, giriş ve çıkışı, CSRF engelini ve `check:live` komutunu sınar. Testler internet üzerinde bir yayın oluşturmaz.
+
+[Değerlendirme testi](../tests/evaluation.test.ts) kalıcı test veritabanında dokuz ayrı parola ve üç etkinlik aşamasını denetler. [Arayüz incelemesi](ARAYUZ.md) sırasında masaüstünde 39 piksele sıkışan menü araçları 44 piksele çıkarıldı. Üç etkinlikteki kapak hizası, iki temadaki etkin ve üzerine gelinen menü çizgileri, sayaç rakamları ve dar ekrandaki davet ve sıralama görünümleri yeniden sınandı.
+
+Tek alanlı ve ayrı arayüzlü Compose ayarları doğrulandı. Yerel Docker motoru başlatılamadığı için imajlar ve güncel ClamAV imzalarıyla tarama çalıştırılamadı. Dışarıdan HTTPS, gerçek Vercel ağı, kurumsal SMTP, canlı GitHub profil sorgusu ve fiziksel telefon kamerası ayrıca sınanmalıdır. [Teslim listesi](TESLIM.md) son kontrolleri içerir.
 
 ## Yerel yük ölçümü
 
@@ -60,9 +67,26 @@ EVIDENCE_DIR=tmp/ekranlar npm run test:e2e
 
 | İşlem | İstek | Ortanca (ms) | %95 (ms) | En uzun (ms) | İstek/sn |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Oturum | 240 | 9,12 | 28,68 | 68,12 | 2.039 |
-| Takvim | 240 | 15,97 | 21,44 | 28,86 | 1.411 |
-| Başvuru | 96 | 14,05 | 28,12 | 44,75 | 1.334 |
-| Oyun teslimi | 96 | 12,12 | 15,69 | 16,91 | 1.770 |
+| Oturum | 240 | 9,79 | 35,04 | 72,70 | 1.886 |
+| Takvim | 240 | 15,53 | 21,72 | 55,38 | 1.443 |
+| Başvuru | 96 | 14,19 | 33,15 | 40,38 | 1.173 |
+| Oyun teslimi | 96 | 15,21 | 19,10 | 19,56 | 1.536 |
 
 48 farklı aday ve 48 farklı takım ikişer kez istek gönderdi. Her grupta 48 kayıt yazıldı ve 48 yinelenen istek HTTP 409 aldı. Veritabanında kalan kayıt sayıları ve yabancı anahtarlar ayrıca doğrulandı. Sonuçlar bu çalışma ortamına aittir. Ağ, kalıcı disk ve antivirüs dâhil gerçek dağıtım kapasitesi için sunucuda yeniden ölçüm gerekir.
+
+## PDF raporunu yeniden üretme
+
+Proje kökünde sırayla çalıştırın. Testlerden biri başarısız olursa o çalıştırmanın verileriyle rapor hazırlamayın. Rapor betiği sayıları test günlüklerinden, karşılaştırma görsellerini Chrome kayıtlarından alır.
+
+```sh
+set -e
+mkdir -p tmp/teslim
+npm run check
+npm test > tmp/teslim/unit.log
+npm run test:tls > tmp/teslim/tls.log
+EVIDENCE_DIR=tmp/teslim/evidence npm run test:e2e > tmp/teslim/browser.log
+npm run test:ui
+npm run test:contrast
+npm run test:performance > tmp/teslim/perf.log
+node scripts/report.mjs
+```

@@ -9,11 +9,13 @@
 | Amaç | Kabul edilen içerik | Bağlı kaydı kim okuyabilir? |
 | --- | --- | --- |
 | `transcript` | PDF | Başvuru sahibi, o etkinliğin organizatörü ve sistem yöneticisi. Okumalar denetim kaydına girer. |
-| `material` | Not ve kaynak kodu için UTF-8 TXT, sunum için PDF, MP4 veya WebM | Katılımcılar, oturuma atanmış eğitim ekibi, organizatör ve sistem yöneticisi |
+| `material` | Not ve kaynak kodu için UTF-8 TXT, sunum için PDF, ders videosu için MP4 veya WebM | Katılımcılar, oturuma atanmış eğitim ekibi, organizatör ve sistem yöneticisi |
 | `image` | Takım logosu | Etkin takımın güncel üyeleri |
 | `sponsor` | Sponsor logosu | Yayında ya da arşivdeki etkinliğin ziyaretçileri. Taslak ön izlemesine yalnızca yetkili ekip erişir. |
-| `media` | Fotoğraf, MP4 veya WebM | Paylaşım sahibi ve yönetim ekibi. Onaydan sonra gönderinin görünürlüğüne göre etkinlik üyeleri veya herkes. |
-| `cover`, `game` | Oyun görseli veya tek dosyalı UTF-8 HTML5 oyunu | Aktif takım üyeleri ve yönetim ekibi. Kesinleşen sürüme jüri, yayımlanan sürüme herkes erişir. |
+| `media` (albüm) | Fotoğraf, MP4 veya WebM | Paylaşım sahibi ve yönetim ekibi. Onaydan sonra gönderinin görünürlüğüne göre etkinlik üyeleri veya herkes. |
+| `cover`, `game`, `media` (teslim) | Oyun kapağı ve ekran görüntüleri, tek dosyalı UTF-8 HTML5 oyunu, MP4 veya WebM tanıtım videosu | Aktif takım üyeleri ve yönetim ekibi. Kesinleşen sürüme jüri, yayımlanan sürüme herkes erişir. |
+
+Oyun tesliminde `video` alanı boş bırakılabilir. Bir HTTPS bağlantısı girilebilir veya `kind=media` ile yüklenen videonun kimliği gönderilebilir. Dış bağlantı yeni sekmede açılır. Yüklenen video, ait olduğu oyun sürümünün izinleriyle sunulur. Aynı takım bir videoyu sonraki sürümde tekrar kullanabilir. Bir albüm gönderisinin ve bir teslimin aynı dosyayı paylaşması engellenir. Bu sayede albüm onayı, yayımlanmamış oyun videosunun erişim iznini değiştirmez.
 
 Bağlanmamış dosyayı yalnızca yükleyen kişi okuyabilir. Sunucu, JPG, PNG ve WebP görselleri döndürüp en uzun kenarı en çok 1920 piksele indirir. WebP çıktısında fotoğrafın konum ve kamera meta verileri tutulmaz. Video dosyalarının kapsayıcı yapısı denetlenir. Video yeniden kodlanmaz ve meta verileri ayıklanmaz.
 
@@ -35,7 +37,8 @@ Aynı komutun sonuna `--apply` eklendiğinde seçilen arşiv etkinliklerinin tra
 ## Doğrulama
 
 ```sh
-NODE_ENV=test node --import tsx --test tests/files.test.ts tests/retention.test.ts
+NODE_ENV=test node --import tsx --test tests/files.test.ts tests/retention.test.ts tests/submission.test.ts
+NODE_ENV=test node --import tsx --test tests/submission.e2e.ts
 ```
 
-Testler sentetik belgeler ve sessiz, düz renkli kısa video örnekleri kullanır. Bunlar dosya türünü, 10 MiB sınırını, kotayı, erişim değişikliklerini, tarayıcı kesintisini, parça indirmeyi ve arşiv temizliğini denetler. Üretim ortamında ayrıca güncel imzalarla gerçek tarama çalıştırılmalıdır.
+Testler sentetik belgeler ve sessiz, düz renkli kısa video örnekleri kullanır. Bunlar dosya türünü, 10 MiB sınırını, kotayı, erişim değişikliklerini, tarayıcı kesintisini, parça indirmeyi ve arşiv temizliğini denetler. Chrome testi mobil teslimi, tanıtım videosunun yayın sonrasında açılmasını ve HTML5 oyun yalıtımını kontrol eder. Üretim ortamında ayrıca güncel imzalarla gerçek tarama çalıştırılmalıdır.
