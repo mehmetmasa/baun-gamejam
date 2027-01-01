@@ -1,10 +1,13 @@
 /* Weekly timeline and staff planning share the camp calendar's paper strip. */
 .sc-program .sc-days{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
-.sc-program .sc-days button[aria-pressed=true]{color:#123955}
+.sc-program .sc-days button[aria-pressed=true]{color:var(--on-sun)}
 .sc-program .lr-stop{grid-template-columns:65px 20px minmax(0,1fr)}
 .sc-program .lr-hero,.sc-program .lr-stop__body,.sc-program .lr-caption,.sc-manager,.sc-dialog{overflow-wrap:anywhere}
 .sc-program .lr-caption p{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 .sc-program .lr-directions{align-self:flex-end}
+.sc-program .lr-directions button{width:var(--tap);height:var(--tap)}
+.sc-program .lr-stop time,.sc-entry time{white-space:nowrap;font-variant-numeric:tabular-nums}
+.sc-program .lr-stop .arrow,.sc-program .lr-caption .btn,.sc-manager .arrow,.sc-entry .btn.small{min-height:var(--tap)}
 .sc-empty{display:grid;justify-items:start;gap:12px;padding-block:24px;color:var(--muted)}
 .sc-manager .lr-layout{gap:clamp(28px,5vw,68px)}
 .sc-manager fieldset,.sc-dialog fieldset{margin:0;border:0;padding:0;min-width:0}
@@ -13,25 +16,26 @@
 .sc-error{color:var(--rust);font-weight:600}
 .sc-daylabel{margin-top:30px;padding-bottom:13px;border-bottom:1px solid var(--ink)}
 .sc-entry{display:grid;grid-template-columns:65px minmax(0,1fr);gap:10px;padding-block:18px;border-bottom:1px solid var(--line)}
-.sc-entry time{font-weight:700;font-variant-numeric:tabular-nums}
+.sc-entry time{font-weight:700}
 .sc-entry .stack{gap:3px}
 .sc-entry strong{font-size:1.1rem;line-height:1.4}
-.sc-entry .row{margin-top:7px;gap:8px}
+.sc-entry .row{margin-top:7px;gap:8px;justify-content:flex-end}
+.sc-actions{display:inline-flex;align-items:center;gap:8px}
 .sc-entry .arrow{margin-right:auto;font-size:.925rem}
-.sc-entry .mini-btn{width:44px;height:44px}
+.sc-entry .mini-btn{width:var(--tap);height:var(--tap)}
 .sc-roster{margin-top:clamp(36px,6vw,80px)}
-.sc-roster label{min-height:44px}
+.sc-roster label{min-height:var(--tap)}
 .sc-roster ul{padding:0;list-style:none;border-top:1px solid var(--line)}
 .sc-person{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,25%) 56px 160px;gap:12px;align-items:center;padding-block:15px;border-bottom:1px solid var(--line)}
 .sc-person .badge{justify-self:end}
 .sc-person meter{width:100%;height:18px;accent-color:var(--teal)}
 @media(max-width:740px){
- .sc-program .lr-stop{grid-template-columns:48px 12px minmax(0,1fr)}
+ .sc-program .lr-stop{grid-template-columns:5ch 12px minmax(0,1fr)}
  .sc-person{grid-template-columns:minmax(0,1fr) auto;gap:7px 10px}
  .sc-person .badge{grid-area:1/2}
  .sc-person b{text-align:right}
- .sc-entry{grid-template-columns:46px minmax(0,1fr)}
- .sc-entry .row{gap:6px}
+ .sc-entry{grid-template-columns:5ch minmax(0,1fr)}
+ .sc-entry .row{gap:6px;justify-content:flex-start}
 }
 @media(max-width:450px){
  .sc-program .lr-dayhead{align-items:flex-start}

@@ -10,6 +10,7 @@ data/
 tmp/
 coverage/
 test-results/
+output/arayuz/
 playwright-report/
 .DS_Store
 .yedek*/

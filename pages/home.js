@@ -1,3 +1,4 @@
+import {coverLayout} from '../brand.js';
 import {icon,registration,campInfo,edge,esc,role,roles,stamp,viewState,keepView} from '../core.js';
 import {api,session,download} from '../client.js';
 import {getNews,loadNews} from './news.js';
@@ -186,14 +187,12 @@ export function render(){
  day=days[viewState().day]?viewState().day:0;
  const event=campInfo(),action=registration(),camp=guideSettings(),events=editions();
  const stops=[['İskele',action.path],['Atölye','program'],['Değirmen','jam'],['Amfi','oyunlar']];
- const compact=camp.layout==='compact'||camp.cover!=='ada'||camp.title.length>15||camp.place.length>31||camp.title.split(' ').length!==2;
- const longest=Math.max(...camp.title.split(' ').map(part=>part.length));
- const scale=Math.min(1,5/longest);
+ const {compact,extended,scale}=coverLayout(camp.title,camp.place,camp);
  const heading=esc(camp.title).replace(/ (.+)$/, ' <em>$1</em>');
- return `<div id="baj27" class="${compact?'compact':''}">
+ return `<div id="baj27" class="${compact?'compact':''}${extended?' extended':''}">
   <section class="world sea" aria-label="${esc(camp.title)}">
     <div class="ocean">
-      <img class="sea-bg" src="assets/ada.webp" alt="">
+      ${compact?'':'<img class="sea-bg" src="assets/ada.webp" alt="">'}
       <img class="map-art" fetchpriority="high" src="assets/${camp.cover}.webp" alt="${compact?'':'Yel değirmeni, atölye, iskele ve taş amfiden oluşan Cunda esintili oyun haritası'}">
 
       <div class="island-title" style="--title-scale:${scale}">

@@ -1,11 +1,14 @@
 /* Admissions share a ledger and a printable record layout. */
 .ar-ledger,.ar-record{overflow-wrap:anywhere}
 .ar-ledger h2,.ar-record h3{font-size:clamp(1.25rem,2vw,1.65rem)}
-.ar-ledger .arrow,.ar-record .arrow{min-height:42px;font-size:.92rem}
+.ar-ledger .arrow,.ar-record .arrow{min-height:var(--tap);font-size:.92rem}
+.ar-ledger .btn.small,.ar-record .btn.small{min-height:var(--tap)}
 .ar-ledger .field,.ar-record .field{align-content:start}
 .ar-ledger .paper,.ar-record .stack,.ar-ledger .stack{grid-template-columns:minmax(0,1fr)}
 .ar-ledger .paper{display:grid;gap:18px}
 .ar-filters{display:grid;align-items:end;grid-template-columns:1.4fr 1fr 1.15fr 1.08fr auto;gap:14px}
+.ar-toggle{display:none}
+#ar-options{display:contents}
 .ar-row{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr) minmax(0,.68fr) minmax(0,.85fr) auto;align-items:center;gap:16px;padding:17px 0;border-top:1px dashed var(--line);font-size:var(--label)}
 .ar-row:last-child{padding-bottom:0}
 .ar-row .badge{justify-self:start}
@@ -33,7 +36,9 @@
 .ar-record legend,.ar-ledger legend{padding:0 0 12px;font-weight:700;font-size:1.1rem}
 .ar-record .stack,.ar-ledger .ar-repeat{gap:14px}
 .ar-record output,.ar-ledger output{font-weight:700;font-variant-numeric:tabular-nums}
+.ar-ledger output{padding:5px 12px;border-radius:20px;font-size:var(--meta);background:var(--sand);color:var(--teal)}
 .ar-ledger output[data-invalid]{color:var(--rust)}
+.ar-group fieldset .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:4px 12px}
 .ar-empty{padding:27px 0;text-align:center;border-top:1px dashed var(--line)}
 @media(max-width:900px){
  .ar-row{gap:10px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(70px,.64fr) auto auto}
@@ -48,7 +53,7 @@
 }
 @media(max-width:500px){
  .ar-entry{gap:7px;grid-template-columns:minmax(0,1fr) 80px auto}
- .ar-entry .mini-btn{width:36px;height:36px}
+ .ar-entry .mini-btn{width:var(--compact);height:var(--compact)}
  .ar-ledger .ar-entry input:not([type=checkbox]){padding-inline:9px}
  .ar-facts{grid-template-columns:minmax(0,1fr);gap:2px}
  .ar-facts dd+dt{margin-top:8px}
@@ -69,19 +74,23 @@
 .ar-ledger [data-repeat]:empty{display:none}
 @media(max-width:1020px){
   .ar-ledger .ar-overview,.ar-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ar-filters label:first-child{grid-column:1/-1}
-  .ar-filters .btn{grid-column:1/-1;justify-self:start}
+  .ar-filters > label:first-child{grid-column:1/-1}
+  .ar-filters .btn{justify-self:stretch}
 }
 @media(max-width:660px){
   .ar-ledger .ar-overview{grid-template-columns:minmax(0,1fr);gap:18px}
+  .ar-filters{gap:10px}
+  .ar-filters .ar-toggle{display:inline-flex;padding-inline:8px}
+  .ar-toggle[aria-expanded=true]{background:var(--highlight)}
+  .ar-filters [type=submit]{grid-area:2/2}
+  .ar-toggle[aria-expanded=false]+#ar-options{display:none}
+  #ar-options{display:grid;grid-template-columns:minmax(0,1fr);grid-column:1/-1;gap:12px}
   .ar-faculty{grid-template-columns:minmax(0,1fr) auto}
   .ar-faculty label:nth-child(2){grid-column:1/-1}
   .ar-faculty .mini-btn{grid-area:1/2}
   .ar-faculty+.ar-faculty{padding-top:10px;border-top:1px dashed var(--line)}
 }
 @media(max-width:500px){
-  .ar-filters{grid-template-columns:minmax(0,1fr)}
-  .ar-filters .btn{width:100%}
   .ar-ledger [data-repeat=fields] .ar-entry{grid-template-columns:minmax(0,1fr) auto}
   .ar-entry .ar-check{grid-column:1/-1}
   [data-repeat=fields] .mini-btn{grid-area:1/2}

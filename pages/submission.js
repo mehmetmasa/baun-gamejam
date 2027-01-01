@@ -116,8 +116,8 @@ function management() {
     description:'Sürümleri incele, jüriye gidecek oyunu kesinleştir ve yayın izni ver.',
     actions:`<a class="btn line small" href="#/yonetim/oduller">Jüri ve ödüller ${icon('arrow-right',17)}</a>`})+
     `<div class="wrap section stack sb-management">
-       <div class="between"><div class="row"><span class="badge">${total} / ${groups.length} takım teslim etti</span>
-         <span class="badge">${finalized} jüri sürümü</span><span class="badge gold">${published} yayında</span></div>
+       <div class="between"><div class="row sb-stats"><span class="badge"><b>${total} / ${groups.length}</b> takım teslim etti</span>
+         <span class="badge"><b>${finalized}</b> jüri sürümü</span><span class="badge gold"><b>${published}</b> yayında</span></div>
          <span class="fine muted">Son teslim · ${stamp(data.end)}</span></div>
        ${data.now>=data.resultsAt?'<p class="muted">Sonuçlar açıklandığı için teslimler kilitlendi.</p>':''}
        ${groups.length ? `<div class="sb-groups">${groups.map(t=> {

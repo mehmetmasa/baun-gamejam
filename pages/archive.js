@@ -90,7 +90,7 @@ function schedule(all) {
           ${[['all','Tümü'],['published','Yayında'],['archived','Arşivde']].map(([v,t],i) => `<button class="${i ? '' : 'active'}" data-ar-state="${v}" aria-pressed="${!i}">${t}</button>`).join('')}
         </div>
         <div class="row ar-criteria">
-          <label class="ar-search">${icon('search',18)}<input type="search" aria-label="Etkinlik, yer veya yıl ara" placeholder="Etkinlik, yer veya yıl ara" data-ar-search></label>
+          <label class="ar-search">${icon('search',18)}<input type="search" aria-label="Etkinlik, yer veya yıl ara" placeholder="Etkinlik ara" data-ar-search></label>
           <label class="ar-years">${icon('calendar-range',18)}<select aria-label="Yıla göre filtrele" data-ar-year><option value="">Tüm yıllar</option>${years.map(y=>`<option>${y}</option>`).join('')}</select>${icon('chevron-down',17)}</label>
         </div>
       </div>

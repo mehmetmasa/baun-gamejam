@@ -52,6 +52,7 @@ export function render(route, parts) {
 function ledger({rows, total, page, limit, counts, capacity}) {
   const link = '/api/admission/export?' + new URLSearchParams({...query, event:session.event.id})
   const pages = Math.ceil(total / limit)
+  const filtersOpen = Boolean(query.track || query.status || query.sort !== 'score')
   return `<section class="ar-overview paper">
     <div><p class="eyebrow">${icon('ticket-check',19)} Ayrılan yerler</p>
       <p class="fine muted">Kesin kayıtlar ve yanıt bekleyen davetler</p></div>
@@ -65,13 +66,16 @@ function ledger({rows, total, page, limit, counts, capacity}) {
       <a class="arrow" href="${esc(link)}" download>${icon('download',18)} Listeyi indir (CSV)</a></div>
     <form class="ar-filters" data-filter>
       ${field('Aday ara', `<input type="search" maxlength="100" name="search" value="${esc(query.search)}" placeholder="Ad, öğrenci no. veya bölüm">`)}
-      ${select('track','Alan',{'':'Tüm alanlar',...tracks},query.track)}
-      ${select('status','Durum',{'':'Tüm durumlar',...Object.fromEntries(Object.entries(states).map(([key,title])=>[key,title+' ('+(counts[key] || 0)+')']))},query.status)}
-      ${select('sort','Sıralama',{score:'En yüksek puan',recent:'En son başvuru'},query.sort)}
-      <button class="btn">${icon('search',17)} Filtrele</button>
+      <button type="button" class="btn line ar-toggle" aria-expanded="${filtersOpen}" aria-controls="ar-options">${icon('list-filter',17)} Filtreler</button>
+      <div id="ar-options">
+        ${select('track','Alan',{'':'Tüm alanlar',...tracks},query.track)}
+        ${select('status','Durum',{'':'Tüm durumlar',...Object.fromEntries(Object.entries(states).map(([key,title])=>[key,title+' ('+(counts[key] || 0)+')']))},query.status)}
+        ${select('sort','Sıralama',{score:'En yüksek puan',recent:'En son başvuru'},query.sort)}
+      </div>
+      <button class="btn" type="submit">${icon('search',17)} Ara</button>
     </form>
     <div class="between"><div class="row"><strong role="status">${esc(total)} başvuru</strong>
-      ${query.search || query.status || query.track ? '<button data-clear class="arrow">Filtreleri temizle ' + icon('x',15) + '</button>'
+      ${query.search || filtersOpen ? '<button data-clear class="arrow">Filtreleri temizle ' + icon('x',15) + '</button>'
         : counts.sent ? `<button data-pending class="arrow">${esc(counts.sent)} başvuru incelemede ${icon('arrow-right',15)}</button>` : ''}</div>
       <span class="fine muted">Puanlara sınıf ve önceki ret öncelikleri dahildir.</span>
     </div>
@@ -379,6 +383,8 @@ function editSettings(form) {
 export function mount(root, route, parts) {
   if (parts[1] === 'puanlama') return editSettings(root.querySelector('[data-rules]'))
   const filter = root.querySelector('[data-filter]')
+  const toggle = filter.querySelector('.ar-toggle')
+  toggle.onclick = () => toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'))
   filter.onsubmit = ev => {
     ev.preventDefault()
     const next = Object.fromEntries(new FormData(filter))

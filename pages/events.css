@@ -1,11 +1,14 @@
 /* Kamp defteri */
 .ev-filters {margin-bottom:20px;gap:14px}
-.ev-filters label {display:flex;align-items:center;gap:8px;min-width:0}
-.ev-filters label input[type=search] {flex:1}
+.ev-filters label {display:flex;align-items:center;min-width:0;position:relative}
+.ev-filters label .ico {position:absolute;left:14px;color:var(--muted);pointer-events:none}
+.ev-filters label input[type=search] {flex:1;padding-left:42px}
+.ev-list :is(.arrow,.btn.small),.ev-side .arrow {min-height:var(--tap)}
 .ev-ledger {margin-bottom:22px;border-top:1px solid var(--line)}
 .ev-ledger article {display:grid;align-items:center;grid-template-columns:clamp(125px,15vw,205px) minmax(0,1fr) auto;gap:clamp(16px,2.4vw,36px);padding-block:26px;border-bottom:1px solid var(--line)}
 .ev-ledger img {width:100%;aspect-ratio:1.75;object-fit:cover;border-radius:10px}
-.ev-ledger article>.row {gap:24px}
+.ev-ledger article>.row {gap:18px}
+.ev-ledger article>.row .btn {min-width:122px}
 .ev-entry h2 {font-size:clamp(1.25rem,2.3vw,1.8rem);margin:7px 0}
 .ev-entry,.ev-none,.ev-caption {overflow-wrap:anywhere}
 .ev-none {padding:24px 0 42px}
@@ -42,17 +45,16 @@
 .ev-picture[data-font="sans"] h3 {font-family:var(--font-ui)}
 .ev-picture[data-font="display"] h3 {font-family:'Fraunces',Georgia,serif}
 .ev-picture[data-font="serif"] h3 {font-family:Georgia,serif}
-.ev-picture[data-layout="compact"] {min-height:162px}
-.ev-picture[data-layout="compact"] .ev-emblem {margin-bottom:5px}
+.ev-layout {position:absolute;top:15px;right:15px;border-radius:20px;padding:5px 10px;background:#082c46eb;color:var(--cream);font-size:var(--caption);font-weight:700}
 .ev-overlay p {font-weight:650;font-size:.96rem}
 .ev-caption {display:grid;gap:12px;padding:20px}
 .ev-caption strong {display:flex;align-items:start;gap:7px;font-size:.95rem}
 .ev-caption strong .ico {margin-top:3px}
 .ev-caption p {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .ev-caption .between {border-top:1px dashed var(--line);padding-top:14px;font-weight:650;font-size:.86rem}
-.ev-phase {padding:5px 12px;border-radius:50px;background:var(--ev-color);color:#123955}
+.ev-phase {padding:5px 12px;border-radius:50px;background:var(--ev-color);color:var(--on-sun)}
 .ev-related {gap:0;justify-items:stretch}
-.ev-related .arrow {justify-content:space-between;text-align:left;min-height:42px}
+.ev-related .arrow {justify-content:space-between;text-align:left}
 .ev-save {grid-column:1/-1;position:sticky;bottom:0;z-index:3;display:grid;gap:8px;border-top:1px solid var(--line);background:var(--paper) url(../assets/paper.svg);padding:14px 0 max(16px,env(safe-area-inset-bottom))}
 .ev-settings :is(input,textarea,select,button) {scroll-margin-bottom:125px}
 @media (max-height:850px) {.ev-side {position:static}}
@@ -75,8 +77,8 @@
   .ev-modal .field {gap:4px}
   .ev-modal .field :is(input,select) {padding-block:10px}
   .ev-filters>label {width:100%}
-  .ev-filters .tabs {gap:5px}
-  .ev-filters .tabs button {font-size:.88rem;padding-inline:12px}
+  .ev-filters .tabs {width:100%;gap:6px}
+  .ev-filters .tabs button {flex:1 0 auto;font-size:var(--meta);padding-inline:7px}
   .ev-ledger article {grid-template-columns:86px minmax(0,1fr);align-items:start}
   .ev-ledger img {aspect-ratio:.96}
   .ev-entry .row {gap:6px}

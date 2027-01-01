@@ -134,7 +134,7 @@ function preview(doc, publicPage) {
   return `<div class="doc-display">
     <div class="doc-frame">
       ${certificate(doc)}
-      <button class="btn line small" type="button" data-enlarge>${icon('expand',16)} Büyüt</button>
+      <button class="btn line small" type="button" data-enlarge aria-haspopup="dialog">${icon('expand',16)} Büyüt</button>
     </div>
     <div class="doc-details">
       <span class="badge">${icon('badge-check',17)} ${publicPage?'Belge doğrulandı':'Geçerli'}</span>
@@ -164,7 +164,7 @@ export function render(route,parts) {
   if (route === 'belge') return banner({art:'kutuphane', eyebrow:'Kamp arşivi',title:'Belge doğrulama', description:'Jam Adası’nda düzenlenen belgeleri kodlarıyla sorgula.'}) +
     `<section class="wrap section doc-page">${doc && !doc.revoked ? preview(doc,true) : finder(code,verification.revoked)}</section>`
   const tabs = mine.length > 1 ? `<nav class="tabs doc-tabs" aria-label="Belgelerim">${mine.map(d=>
-    `<a class="${doc===d?'active':''}" href="#/belgeler/${encodeURIComponent(d.code)}">${esc(d.eventName)} ${esc(d.year)} · ${esc(d.award||d.type)}${d.revoked ? " (İptal)" : ""}</a>`).join('')}</nav>`:''
+    `<a ${doc===d?'aria-current="page"':''} href="#/belgeler/${encodeURIComponent(d.code)}">${esc(d.eventName)} ${esc(d.year)} · ${esc(d.award||d.type)}${d.revoked ? " (İptal)" : ""}</a>`).join('')}</nav>`:''
   const empty = `<div class="paper doc-missing">${stamp('JAM ADASI','scroll-text')}<div>
     <h2>${doc?.revoked?'Bu belge iptal edilmiş':code?'Belge bulunamadı':'Henüz belgen yok'}</h2>
     <p class="muted">${doc?.revoked ? 'İptal edilen belgeni kullanamazsın. Ayrıntılar için kamp ekibiyle görüşebilirsin.' : 'Kamp ekibi senin için bir belge düzenlediğinde burada göreceksin.'}</p>
@@ -235,7 +235,8 @@ export function mount(root,route,parts) {
   mountVerification(root)
   if(!doc || doc.revoked) return
   root.querySelector('[data-enlarge]')?.addEventListener('click',()=>{
-    const modal=dialog(doc.type,`<div tabindex="0" class="doc-scroll">${certificate(doc)}</div>`)
+    const modal=dialog(doc.type,`<p class="doc-zoom-hint fine muted">${icon('arrow-left-right',17)} Belgenin tamamını görmek için yana kaydır.</p>
+      <div tabindex="0" role="region" aria-label="Büyütülmüş belge" class="doc-scroll">${certificate(doc)}</div>`)
     modal.classList.add('doc-zoom')
   })
   root.querySelector('[data-download]')?.addEventListener('click',async e=>{
@@ -299,7 +300,7 @@ function organizer() {
     + `<div class="wrap section stack doc-page">${controls}
       <section class="paper stack">
         <div class="between"><h2>Düzenlenen belgeler</h2><span class="badge">${documents.length} kayıt</span></div>
-        ${documents.length?`<label class="field">Ada veya belge koduna göre ara<input type="search" data-filter placeholder="İsim ya da belge kodu gir"></label>
+        ${documents.length?`<label class="field">İsme veya belge koduna göre ara<input type="search" data-filter placeholder="İsim ya da belge kodu gir"></label>
           <ul class="doc-ledger">${documents.map((d,i)=>
             `<li><div><strong>${esc(d.name)}</strong><p class="muted fine">${esc(d.type)} · ${esc(d.date)}</p>
               <p class="fine">${esc(d.code)}</p></div>

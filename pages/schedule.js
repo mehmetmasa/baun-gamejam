@@ -171,8 +171,10 @@ function plannerRows(data,date) {
           ${item.lesson?`<span class="fine">${item.staff.map(member=>esc(member.name)).join(' · ')}</span>`:''}
           <div class="row">
             ${item.lesson?`<a class="arrow" href="#/yonetim/egitimler/${Number(item.id)}">Yoklama ve içerik ${icon('arrow-up-right',16)}</a>`:''}
-            ${locked?`<span class="badge">${icon('lock',14)} ${locked}</span>`:archived?'':`<button class="btn small line" data-edit="${type}" data-id="${Number(item.id)}" aria-label="${esc(item.title)} kaydını düzenle">Düzenle</button>
-              <button class="mini-btn" data-delete="${type}" data-id="${Number(item.id)}" aria-label="${esc(item.title)} kaydını sil">${icon('trash-2',17)}</button>`}
+            ${locked?`<span class="badge">${icon('lock',14)} ${locked}</span>`:archived?'':`<span class="sc-actions">
+              <button class="btn small line" data-edit="${type}" data-id="${Number(item.id)}" aria-label="${esc(item.title)} kaydını düzenle">Düzenle</button>
+              <button class="mini-btn" data-delete="${type}" data-id="${Number(item.id)}" aria-label="${esc(item.title)} kaydını sil">${icon('trash-2',17)}</button>
+            </span>`}
           </div>
         </div>
       </article>`;

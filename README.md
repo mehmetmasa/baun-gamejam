@@ -58,6 +58,7 @@ DATABASE_PATH=data/ikinci-gosterim.sqlite PORT=4174 npm start
 npm run check
 npm test
 npm run test:e2e
+npm run test:ui
 npm run test:performance
 npm audit --omit=dev
 ```
@@ -66,6 +67,7 @@ Tarayıcı testleri yüklü Google Chrome’u kullanır. Başka bir uyumlu Chrom
 
 ## Teslim belgeleri
 
+- [Arayüz standardı ve karşılaştırma galerisi](docs/ARAYUZ.md)
 - [Dönem projesi raporu](output/pdf/Jam-Adasi-Proje-Raporu.pdf) ve [test sonuçları](docs/TEST.md)
 - [Mimari ve teknoloji seçimleri](docs/MIMARI.md), [veri modeli ve ER diyagramları](docs/ER.md), [API](docs/API.md), [yetki matrisi](docs/YETKILER.md)
 - [Güvenlik değerlendirmesi](docs/GUVENLIK.md), [dosya ve saklama kuralları](docs/DOSYALAR.md), [yedekleme](docs/YEDEKLEME.md)
@@ -75,6 +77,6 @@ Tarayıcı testleri yüklü Google Chrome’u kullanır. Başka bir uyumlu Chrom
 
 Yerel teslimde dış depo veya internet adresi oluşturulmadı. Üretim için sistem yöneticisi, alan adı, posta hizmeti ve virüs tarama altyapısı ayrıca yapılandırılır. Yapılandırılmış bir SMTP sunucusu yoksa gönderim hatası kaydedilir ve ilgili işlem korunur. İzinli üniversite alanları ve örnek bölüm listeleri kurum tarafından doğrulanmalıdır.
 
-Tema seçenekleri yerel logo ve görsel koleksiyonundan seçilir. Harita, ada görseli ve sığan başlıklarla kullanılır. Diğer kapaklarda kısa tanıtım düzeni uygulanır. HTML5 oyunları kaynakları içine gömülü tek HTML dosyasıyla çalışır. Diğer dağıtımlar için HTTPS indirme bağlantısı kabul edilir. Sayısal raporlar CSV ve Excel uyumlu XML olarak dışa aktarılabilir. İstatistik raporunda PDF için yazdırma ekranı, sertifikalarda doğrudan PDF üretimi kullanılır.
+Tema seçenekleri yerel logo ve görsel koleksiyonundan seçilir. Harita, ada görseli ve sığan başlıklarla kullanılır. Diğer etkinliklerde aynı yükseklikte bir görsel kapak kullanılır. Uzun içerikler gerektiğinde kapağı genişletir. HTML5 oyunları kaynakları içine gömülü tek HTML dosyasıyla çalışır. Diğer dağıtımlar için HTTPS indirme bağlantısı kabul edilir. Sayısal raporlar CSV ve Excel uyumlu XML olarak dışa aktarılabilir. İstatistik raporunda PDF için yazdırma ekranı, sertifikalarda doğrudan PDF üretimi kullanılır.
 
 Yerel simgelerin lisansı [Lucide](assets/lucide-LICENSE.txt) dosyasındadır. Yazı tiplerinin lisansları [OFL](assets/fonts-OFL.txt) dosyasında yer alır.

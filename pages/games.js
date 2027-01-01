@@ -141,7 +141,7 @@ function ballot(g) {
 
 function editions(path) {
   return `<nav class="tabs gm-editions" aria-label="Etkinlik seç">${session.events.filter(e=>e.state!=='draft').map(e=>
-    `<a href="${href(publicPath(path,e.id))}" ${e.id===edition.id?'aria-current="page" class="active"':''}>${esc(editionName(e))}</a>`).join('')}</nav>`
+    `<a href="${href(publicPath(path,e.id))}" ${e.id===edition.id?'aria-current="page" class="active"':''}>${esc(e.name)} <span>${esc(e.start.slice(0,4))}</span></a>`).join('')}</nav>`
 }
 
 function gallery() {
@@ -217,7 +217,7 @@ function detail(g) {
     ${credits(g)}
     ${feedback.length?`<div class="paper stack"><h2>Takımına jüri notları</h2>${feedback.map(f=>`<p>${esc(f.note)}</p>`).join('')}</div>`:''}
     ${ballot(g)}
-    <div class="between gm-next">${link(publicPath('sonuclar'),'Jam sonuçları')}
+    <div class="between gm-next">${link(publicPath('oyunlar'),'Tüm oyunlar')}
       ${next!==g?`<a href="${href(gamePath(next))}">${gameImage(next)}<span><small>Sıradaki oyun</small><strong>${esc(next.title)}</strong></span>${icon('arrow-right',19)}</a>`:''}
     </div>
   </div>`

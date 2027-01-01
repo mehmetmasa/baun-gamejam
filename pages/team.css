@@ -3,6 +3,7 @@
 .tz :is(.tz-split,.tz-ideas,.tz-members,.tz-ticket,.tz-list,.tz-note,.tz-people,.tz-log li,.tz-tasks li,.tz-tasks label,.tz-members>div)>*{min-width:0}
 .tz-team.section,.tz-jam.section{padding-top:clamp(28px,3vw,46px)}
 .tz-members{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:6px 0 clamp(38px,4vw,60px)}
+.tz-members:has(>div:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
 .tz-members>div,.tz-owner,.tz-actions,.tz-tasks li,.tz-tasks label,.tz-photo span,.tz-credit{display:flex;align-items:center;gap:12px}
 .tz-members strong{display:block;font:700 clamp(1.05rem,1.52vw,1.38rem)/1.21 var(--font-ui);letter-spacing:-.025em}
 .tz-members .muted{display:block;font-size:.89rem;margin-top:3px}
@@ -10,15 +11,15 @@
 .tz-split{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(310px,1fr);gap:clamp(34px,5.4vw,82px);align-items:start}
 .tz-list{margin-top:24px}
 .tz .tz-tabs.tabs a{min-height:44px}
-.tz-people button[aria-pressed=true] span{background:var(--sun);border-radius:8px}
+.tz-people button[aria-pressed=true] span{background:var(--sun);color:var(--on-sun);border-radius:8px}
 .tz-actions,.tz-credit{justify-content:space-between;flex-wrap:wrap}
 .tz-actions{margin-bottom:18px}
-.tz-actions .btn,.tz .arrow{min-height:42px}
+.tz-actions .btn,.tz .arrow{min-height:var(--tap)}
 .tz-progress{display:grid;gap:8px;flex:0 1 53%;font-weight:700;font-size:.91rem}
 .tz-progress progress{appearance:none;width:100%;height:7px;border:0;border-radius:8px;overflow:hidden;background:var(--line);color:var(--ink)}
 .tz-progress progress::-webkit-progress-bar{background:var(--line)}
-.tz-progress progress::-webkit-progress-value{background:var(--ink);border-radius:8px;transition:width .2s}
-.tz-progress progress::-moz-progress-bar{background:var(--ink)}
+.tz-progress progress::-webkit-progress-value{background:var(--teal);border-radius:8px;transition:width .2s}
+.tz-progress progress::-moz-progress-bar{background:var(--teal)}
 .tz-tasks,.tz-log{list-style:none;margin:0;padding:0}
 .tz-tasks li,.tz-log li,.tz-support{border-top:1px solid var(--line)}
 .tz-tasks li{gap:15px;padding:13px 0}
@@ -42,7 +43,7 @@
 .tz-photo img{width:100%;border-radius:8px;aspect-ratio:1.65;object-fit:cover;object-position:69% 50%;background:var(--sand)}
 .tz-photo span{position:absolute;bottom:12px;left:12px;gap:7px;padding:6px 11px;border-radius:30px;background:var(--ink);color:var(--card);font-size:.84rem;font-weight:700}
 .tz-note{display:grid;gap:11px;padding:24px 13px 15px}
-.tz-note h3{font-size:clamp(1.375rem,2.2vw,1.875rem)}
+.tz-note h3:not(.eyebrow){font-size:var(--item-title)}
 .tz-note .arrow{justify-self:start}
 .tz-note .muted{font-size:.95rem;white-space:pre-wrap}
 
@@ -134,7 +135,8 @@
 @media (max-width:560px){
  .tz-overview li{grid-template-columns:70px 1fr;padding-block:18px}
  .tz-overview li p{font-size:var(--label)}
- .tz-members{gap:21px 10px;margin-bottom:32px}
+ .tz-members{gap:21px 10px;margin-bottom:28px}
+ .tz-members:has(>div:nth-child(3):last-child)>div{flex-direction:column;text-align:center;align-items:center}
  .tz-members>div{gap:9px}
  .tz-members .tz-face{width:clamp(42px,12vw,53px)}
  .tz-members .muted{font-size:.8rem;margin-top:4px;line-height:1.25}
@@ -192,7 +194,7 @@
 
 .tz-jam .tz-overview{margin-top:clamp(40px,6vw,72px);padding-top:36px;border-top:1px solid var(--line)}
 .tz-overview aside p+p{margin-top:0}
-.tz-requests{max-width:860px}
+.tz-requests .tz-support{max-width:860px}
 .tz-rules,.tz-requests p{white-space:pre-wrap}
 .tz-support button{margin-top:18px}
 .tz-team .tz-photo .tz-logo{object-fit:contain;object-position:center}
@@ -200,15 +202,17 @@
 .tz-modal [role=alert]{color:var(--rust);font-weight:600}
 .tz-modal progress{width:100%;accent-color:var(--teal)}
 .tz-divider{border-top:1px dashed var(--line);margin-block:5px}
-.tz-note .arrow{min-height:36px}
+.tz-file{position:relative;display:flex;justify-content:center;align-items:center;gap:8px;min-height:var(--control);padding:10px 14px;background:var(--sand);border:1px dashed var(--muted);border-radius:9px;overflow:hidden}
+.tz-file:hover{background:var(--highlight)}
+.tz-file:focus-within{outline:2px solid var(--ink);outline-offset:3px}
+.tz-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .tz-intro .fine{margin-top:10px}
 .tz-card-body .tz-credit{margin-top:18px}
 .tz-people{grid-template-columns:repeat(auto-fit,minmax(76px,1fr))}
-.tz-people button[aria-pressed=true] span{color:#123955}
 .tz-swatches{flex-wrap:wrap}
 .tz-swatches span{min-width:72px}
-.tz-jam .tz-ticket{background:#123955;color:#fff8e8}
-.tz-jam .tz-ticket :is(.tz-clock,strong){color:#fff8e8}
+.tz-jam .tz-ticket{background:var(--on-sun);color:var(--cream)}
+.tz-jam .tz-ticket :is(.tz-clock,strong){color:var(--cream)}
 .tz-jam .tz-ticket .tz-cut{border-color:rgb(255 255 255 / 28%)}
 .tz-jam .tz-ticket .tz-clock{font-size:clamp(1.75rem,3.8vw,3rem)}
 @media(max-width:560px){

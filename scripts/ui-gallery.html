@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jam Adası · Arayüz incelemesi</title>
+<style>
+@font-face{font-family:DM;src:url(../../assets/font-1.woff2)}
+@font-face{font-family:DM;src:url(../../assets/font-0.woff2);unicode-range:U+0100-024F}
+*{box-sizing:border-box}
+body{margin:0;color:#123955;background:#fff8e8;font:16px/1.45 DM,Arial,sans-serif}
+header{background:#123955;color:#fff8e8;padding-block:36px 32px;border-bottom:5px solid #ffd05b}
+nav,main,.inner{width:min(94%,1466px);margin:auto}
+header strong{color:#ffd05b;text-transform:uppercase;letter-spacing:.13em;font-size:12px}
+h1{font-size:clamp(28px,4vw,48px);letter-spacing:-.04em;margin:4px 0 8px;line-height:1.2}
+p{margin:0}
+nav,.pick{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav{padding:18px 0}
+label{font-weight:700;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:5px;font-size:14px}
+label:first-child{flex:1;min-width:230px}
+select,button{background:#fffdf5;border-radius:12px;border:1px solid #d5cfbd;padding:12px 16px;font:inherit;color:inherit;min-height:48px;cursor:pointer}
+select{min-width:0;max-width:100%;width:100%;text-overflow:ellipsis}
+button:disabled{opacity:.5;cursor:default}
+button:hover:enabled{background:#ffd05b}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #087566;outline-offset:3px}
+.pick{align-self:end}
+#order{font-variant-numeric:tabular-nums;font-weight:700}
+main{padding-bottom:36px}
+#info{font-size:14px;color:#506376}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+section.mobile{grid-template-columns:repeat(2,minmax(0,390px));justify-content:center}
+h2{font-size:17px;margin:12px 0}
+img{display:block;width:100%;border-radius:8px;box-shadow:0 6px 26px #12395514}
+a{display:block;cursor:zoom-in}
+@media(max-width:780px){section,section.mobile{grid-template-columns:1fr}label:first-child{flex:1 0 100%;min-width:0}label{min-width:0}nav{gap:10px}.pick{gap:6px}select,button{padding-inline:10px}header{padding:20px 0}}
+</style>
+<header><div class="inner"><strong>BAÜN · Oyun Geliştirme Kampı</strong><h1>Jam Adası arayüz incelemesi</h1>
+<p id="summary"></p></div></header>
+<nav aria-label="Ekran seçimi">
+<label>Sayfa ve kullanıcı rolü<select id="view"></select></label>
+<label>Ekran genişliği<select id="width"><option value="1466">Masaüstü · 1466 px</option><option value="390">Mobil · 390 px</option></select></label>
+<div class="pick"><button id="prev" aria-label="Önceki görünüm">←</button><span id="order"></span><button id="next" aria-label="Sonraki görünüm">→</button></div>
+</nav>
+<main><p id="info" role="status"></p><section>
+<div><h2>Açık tema</h2><a target="_blank" rel="noopener"><img alt=""></a></div>
+<div><h2>Koyu tema</h2><a target="_blank" rel="noopener"><img alt=""></a></div>
+</section></main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const {audit,errors}=JSON.parse(document.querySelector('#data').textContent)
+const get=id=>document.getElementById(id)
+const select=get('view'),size=get('width')
+const count=audit.reduce((n,entry)=>n+entry.views.length,0)
+const captures=audit.reduce((n,entry)=>n+entry.views.filter(v=>v.file).length,0)
+get('summary').textContent=audit.length+' sayfa ve durum · '+count+' görünüm kontrolü · '+captures+' ekran görüntüsü · '+errors.length+' uyarı'
+for(const [i,row] of audit.entries()){
+  const name=row.route?'  /'+row.route:'  /'
+  select.add(new Option(row.label+' · '+row.title+' ('+row.event+')'+name,i))
+}
+function render(){
+  const i=select.selectedIndex
+  const row=audit[i],w=Number(size.value)
+  get('order').textContent=(i+1)+' / '+audit.length
+  get('prev').disabled=!i
+  get('next').disabled=i===audit.length-1
+  get('info').textContent=row.title+' · '+row.label+' · Tam boy görmek için görüntüye tıklayın.'
+  document.querySelector('section').classList.toggle('mobile',w===390)
+  document.querySelectorAll('main a').forEach((a,k)=>{
+    const file=row.views.find(v=>v.width===w&&v.mode===(k?'dark':'light')).file
+    a.href=file
+    a.firstChild.src=file
+    a.firstChild.alt=row.title+(k?' koyu':' açık')+' tema, '+w+' piksel'
+  })
+  history.replaceState(null,'','#'+row.key+'-'+w)
+}
+const initial=audit.findIndex(row=>location.hash==='#'+row.key+'-390'||location.hash==='#'+row.key+'-1466')
+select.selectedIndex=Math.max(initial,0)
+if(location.hash.endsWith('-390'))size.value='390'
+select.onchange=size.onchange=render
+get('prev').onclick=()=>{select.selectedIndex--;render()}
+get('next').onclick=()=>{select.selectedIndex++;render()}
+render()
+</script>
+</html>

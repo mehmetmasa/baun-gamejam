@@ -100,7 +100,9 @@ function materials(teaching) {
     <label class="field">Başlık<input required minlength="2" maxlength="120" name="title"></label>
     <label class="field">Ders notları<textarea name="body" maxlength="8000" rows="4"></textarea></label>
     <label class="field">Kaynak veya video bağlantısı<input type="url" pattern="https://.+" title="https:// ile başlayan bir adres gir." name="url" maxlength="1500" placeholder="https://"></label>
-    <label class="field">Dosya<input type="file" name="file" accept=".pdf,.txt,.mp4,.webm"></label>
+    <label class="field">Dosya<span class="lr-upload">${icon('file-up',21)}
+      <input type="file" name="file" accept=".pdf,.txt,.mp4,.webm" aria-label="Dosya seç">
+      <span data-filename>Dosya seç</span></span></label>
     <p class="fine muted">En az bir not, bağlantı veya dosya ekle. PDF sunumları ve TXT kaynak kodları için sınır 10 MB, MP4 ve WebM videolar için 40 MB.</p>
     <progress max="100" value="0" aria-label="Dosya yükleme durumu" hidden></progress>${formError}
     <button class="btn">Paylaş ${icon('upload',17)}</button>
@@ -162,8 +164,8 @@ function roll(l) {
         <p>Katılımcılar ekrandaki kodu ${data.settings.qrSeconds} saniye boyunca kullanabilir. Kodu kapatmak yoklamayı kesinleştirmez.</p>
         <div><button class="btn small" data-qr="open">${icon('qr-code',18)} Yoklama aç</button></div></div>`}
     <div class="between"><h3>Katılımcılar</h3><span class="badge">${attended} / ${roster.length} katıldı</span></div>
-    <p class="muted fine">${editable?'Katılım durumunu elle kaydetmek için katılımcının adına tıkla. ':''}
-      <button class="arrow" data-reload>${icon('refresh-cw',16)} Listeyi yenile</button></p>
+    <div class="between lr-roll-help">${editable?'<p class="muted fine">Katılım durumunu düzenlemek için bir katılımcı seç.</p>':''}
+      <button class="arrow" data-reload>${icon('refresh-cw',16)} Listeyi yenile</button></div>
     <div class="lr-register">${roster.map(p=>`<button data-roll="${p.id}" ${editable?'':'disabled'}>
         ${photo(p)} <span>${esc(p.name)}</span><strong>${statusLabel[p.status]||'Kayıt yok'}</strong>${editable?icon('pencil',17):''}
       </button>`).join('')||'<p class="muted section">Kayıtlı katılımcı yok.</p>'}</div>
@@ -318,6 +320,9 @@ export function mount(root,route,parts) {
     }
   }
   const timer=window.setInterval(tick,1000)
+  host.addEventListener('change',({target})=>{
+    if(target.matches('.lr-upload input'))target.parentElement.querySelector('[data-filename]').textContent=target.files[0]?.name||'Dosya seç'
+  })
   host.addEventListener('click',async e=>{
     const button=e.target.closest('button')
     if(!button)return

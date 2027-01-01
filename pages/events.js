@@ -1,6 +1,6 @@
 import {api,session} from '../client.js'
 import {banner,dialog,esc,icon,refresh,toast} from '../core.js'
-import {boat} from '../brand.js'
+import {boat,coverLayout} from '../brand.js'
 import {eventDates} from './archive.js'
 
 const states = {draft:'Taslak',published:'Yayında',archived:'Arşivde'}
@@ -12,7 +12,7 @@ const scenes = {
   'kare-1':'Karşılama','kare-2':'Çizimler','kare-3':'Gece çalışması','kare-4':'Takım masası','kare-5':'Sunum','kare-6':'Final'
 }
 const fonts = {display:'Fraunces',sans:'DM Sans',serif:'Georgia'}
-const layouts = {map:'Ada haritası',compact:'Kısa tanıtım'}
+const layouts = {map:'Ada haritası',compact:'Görsel kapak'}
 const formatTime = timestamp => new Date(timestamp+3*3600000).toISOString().slice(0,16)
 const view = (id,path) => '?event='+encodeURIComponent(id)+'#/'+path
 const heading = (e) => esc(e.name) + ' · ' + e.start.slice(0,4)
@@ -125,13 +125,14 @@ function faqRow(item={}) {
 function poster(e,c) {
   const title = e.name || 'Etkinlik adı'
   const range = e.start && e.end ? eventDates(e) : 'Kamp tarihleri'
-  const layout = c.cover==='ada' && title.length<=15 ? c.layout : 'compact'
-  return `<div class="ev-picture" data-layout="${layout}" data-font="${c.font}">
+  const {compact}=coverLayout(title,e.place,c)
+  return `<div class="ev-picture" data-font="${c.font}">
     <img src="assets/${esc(c.cover)}.webp" alt="">
     <div class="ev-overlay">
       <span class="ev-emblem">${c.logo==='boat'?boat:icon(c.logo,32)}</span>
       <h3>${esc(title)}</h3>
       <p>${range}</p>
+      <span class="ev-layout">${compact?layouts.compact:layouts.map}</span>
     </div>
   </div>
   <div class="ev-caption">
@@ -193,7 +194,7 @@ export function render(route) {
             <output>${esc(c.color)}</output></span>
           </label>
         </div>
-        <p class="muted fine">Etkileşimli harita için Ada haritası kapağını ve en fazla 15 karakterlik bir ad kullan. Diğer kapaklarda veya daha uzun adlarda kısa tanıtım görünür.</p>
+        <p class="muted fine">Etkileşimli harita için hem kapakta hem düzende Ada haritası seç. İki kelimelik bir ad kullan. Her kelime en fazla 8, konum en fazla 31 karakter olmalı. Diğer durumlarda görsel kapak kullanılır.</p>
         <p class="muted fine">Koyu yazıların okunabilmesi için açık bir vurgu rengi seç.</p>`)}
       ${group('Ek sorular ve cevaplar','circle-help',`
         <p class="muted fine">Bu etkinliğin SSS sayfasına en fazla 25 soru ekleyebilirsin.</p>

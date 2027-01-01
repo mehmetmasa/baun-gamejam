@@ -15,7 +15,8 @@ const subpages={
  'organizasyon/ayarlar':'events','organizasyon/duyurular':'news','organizasyon/belgeler':'docs',
  'sistem/kullanicilar':'users','egitmen/destek':'team'
 };
-// Keep rules for the current page before the common appearance overrides.
+// Load page styles without changing the open page. Activate just that page's
+// dependencies, in the same order on a deep link and after client navigation.
 const sheets=new Map();
 const extraStyles={
   account:['news'],home:['docs','play'],games:['jury-admin','play','submission'],
@@ -26,13 +27,21 @@ function loadStyles(moduleName){
   if(!sheets.has(name))sheets.set(name,new Promise((resolve,reject)=>{
     const sheet=document.createElement('link');
     sheet.rel='stylesheet';
+    sheet.media='not all';
     sheet.href='pages/'+name+'.css';
-    sheet.onload=resolve;
+    sheet.onload=()=>resolve(sheet);
     sheet.onerror=()=>{sheets.delete(name);sheet.remove();reject(new Error('Stil yüklenemedi.'))};
-    document.querySelector('#theme-style').before(sheet);
+    const next=[...document.querySelectorAll('link[data-page-style]')].find(el=>el.dataset.pageStyle>name);
+    sheet.dataset.pageStyle=name;
+    (next||document.querySelector('#theme-style')).before(sheet);
   }));
   return sheets.get(name);
  }));
+}
+function activateStyles(styles){
+ document.querySelectorAll('link[data-page-style]').forEach(sheet=>{
+  sheet.media=styles.includes(sheet)?'all':'not all';
+ });
 }
 const departments={
  yonetim:['yonetim','yonetim/basvurular','yonetim/puanlama','yonetim/egitimler','yonetim/takimlar','yonetim/teslimler','yonetim/oduller','yonetim/raporlar'],
@@ -116,26 +125,17 @@ function navigation(route){
   <nav class="direct-nav" aria-label="Kamp sayfaları">
    ${primary.map(([path,label])=>`<a href="#/${path}"${current===path?' aria-current="page"':''}>${label}</a>`).join('')}
   </nav>
-  <div class="sea-tools">
-    ${user.id?`${bell()}${route==='panel'?'':`<a href="#/panel" class="user-journal">${icon('layout-grid',17)} Panelim</a>`}<button class="avatar-btn" data-account aria-label="Hesap menüsü"><img alt="" src="assets/avatar-${user.id}.webp"></button>`:`
-     ${route==='giris'?'':`<a class="sign-in" href="#/giris" aria-label="Giriş yap">${icon('user-round',18)}<span>Giriş yap</span></a>`}
-     ${['basvuru','durum','kamp','giris','jam','arsiv'].includes(route)?'':link(cta.path,'nav-action',action,false)}`}
+  <div class="sea-tools${route?'':' island-tools'}">
+    ${user.id?`${bell()}<a href="#/panel" class="user-journal"${route==='panel'?' aria-current="page"':''}>${icon('layout-grid',17)} Panelim</a><button class="avatar-btn" data-account aria-label="Hesap menüsü"><img alt="" src="assets/avatar-${user.id}.webp"></button>`:`
+     <a class="sign-in" href="#/giris" aria-label="Giriş yap"${route==='giris'?' aria-current="page"':''}>${icon('user-round',18)}<span>Giriş yap</span></a>
+     ${link(cta.path,'nav-action',action,false)}`}
     ${themeButton()}<button data-menu aria-label="Menü" aria-haspopup="dialog">${icon('menu',23)}</button>
   </div>
  </div>${route && (user.id||session.event.state!=='published'||session.event.phase!=='application')?`<div class="context-bar"><div class="wrap">${switcher()}<span>${session.event.state==='archived'?'Arşiv · Salt okunur':session.event.state==='draft'?'Taslak ön izlemesi':campInfo().range}</span></div></div>`:''}`;
 }
 function setHeader(route){
- const user=profile();
  header.classList.toggle('island-header',!route);
- if(!route){
-  header.innerHTML=`${brand()}
-   <nav class="map-nav" aria-label="Hızlı erişim">${primary.map(([p,t])=>`<a href="#/${p}">${t}</a>`).join('')}</nav>
-   <nav class="island-tools" aria-label="Kamp">
-    ${user.id?`<button data-account aria-label="Hesap menüsü"><img src="assets/avatar-${user.id}.webp" alt=""></button>`:`<a href="#/giris" aria-label="Giriş yap">${icon('user-round',22)}</a>`}
-    ${themeButton()}<button data-menu aria-haspopup="dialog">Menü ${icon('menu',21)}</button>
-   </nav>`;
-  return;
- }
+ header.classList.toggle('over-art',!route);
  header.innerHTML=navigation(route);
 }
 const identity=()=>`<div class="row"><img src="assets/avatar-${profile().id}.webp" alt="" class="menu-face"><div><b>${esc(profile().name)}</b><p class="fine muted">${profile().label} · ${eventLabel()}</p></div></div>`;
@@ -143,15 +143,17 @@ function openMenu(){
  const section=(title,items)=>`<div class="menu-section"><span class="eyebrow">${title}</span>${items.map(k=>link(k,'',k==='basvuru'?cta.label:null)).join('')}</div>`;
  const signed=!!profile().id;
  const cta=registration();
- const personal=signed?[...rolesNav[role()],'bildirimler']:[...(cta.path==='basvuru'?['basvuru']:[]),'durum','giris','belge'];
+ const campus=['','kamp','program','jam','duyurular','sss'];
+ const discover=['oyunlar','sonuclar','galeri','etkinlikler','arsiv','belge'];
+ const personal=signed?[...rolesNav[role()].filter(k=>!campus.includes(k)&&!discover.includes(k)),'bildirimler','hesap']:
+    ['giris',...(cta.path==='basvuru'?['basvuru']:[]),'durum','sayfalar'];
  const d=dialog('Menü',`<div class="menu-context between">${switcher()}${themeButton()}</div><div class="menu-groups">
-   ${signed?section(profile().label,personal):''}
-   ${section('Kamp',['','kamp','program','jam','duyurular','sss'].filter(k=>!personal.includes(k)))}
-   ${signed?'':section('Başvuru ve belgeler',personal)}
-   ${section('Oyunlar ve arşiv',['oyunlar','sonuclar','galeri','etkinlikler','arsiv',...(signed?['belge']:[])].filter(k=>!personal.includes(k)))}
+   ${section('Kamp',campus)}
+   ${section('Oyunlar ve arşiv',discover)}
+   ${section(signed?profile().label:'Hesap ve başvuru',personal)}
   </div><div class="between menu-end">
-   ${signed?identity():`<p class="muted">Son başvuru <b>${campInfo().deadline}</b></p>`}
-   ${signed?`<div class="row">${link('hesap','arrow','Hesabım',false)}${link('giris','btn small','Rol değiştir',false)}</div>`:link(cta.path,'btn',cta.label)}
+   ${signed?identity():`<p class="muted">${cta.path==='basvuru'?'Son başvuru <b>'+campInfo().deadline+'</b>':eventLabel()}</p>`}
+   ${signed?`<div class="row">${link('sayfalar','arrow','Site haritası',false)}${link('giris','btn small','Rol değiştir',false)}</div>`:link(cta.path,'btn',cta.label)}
   </div>`);
  d.classList.add('ada-menu');
 }
@@ -167,11 +169,15 @@ document.addEventListener('click',e=>{
     const next=document.documentElement.dataset.mode==='dark'?'light':'dark';
     save('mode',next);
     document.documentElement.dataset.mode=next;
+    const button=e.target.closest('[data-theme]');
+    const restoreFocus=button.matches(':focus-visible');
+    const parent=button.parentElement;
     document.querySelectorAll('[data-theme]').forEach(b=>b.outerHTML=themeButton());
+    if(restoreFocus)parent.querySelector('[data-theme]').focus({preventScroll:true});
     return;
  }
  if(e.target.closest('[data-events]')){document.querySelector('dialog[open]')?.close();eventMenu();return}
- if(!e.target.closest('#siteheader,.page-nav'))return;
+ if(!e.target.closest('#siteheader'))return;
  if(e.target.closest('[data-menu]'))openMenu();
  if(e.target.closest('[data-account]'))accountMenu();
 });
@@ -197,11 +203,11 @@ function setFooter(route){
 }
 function roleNav(root,route,parts){
  const key=role();
- const inWorkspace=workspaceFor(parts.join('/'))||(key==='katilimci'&&route==='jam')||(key==='aday'&&route==='durum');
- if(!rolesNav[key]||!inWorkspace||route==='panel')return;
- const links=departments[route]||rolesNav[key].filter(k=>k!=='panel');
+ const inWorkspace=workspaceFor(parts.join('/'))||(key==='katilimci'&&route==='jam')||(key==='aday'&&['durum','basvuru'].includes(route));
+ if(!rolesNav[key]||!inWorkspace)return;
+ const links=departments[route]||rolesNav[key];
  const area=parts.slice(0,2).join('/');
- const active=links.includes(area)?area:route;
+ const active=route==='basvuru'?'durum':links.includes(area)?area:route;
  const slot=root.querySelector('.panorama');
  if(!slot)return;
  slot.insertAdjacentHTML('afterend',`<div class="rolebar">
@@ -217,7 +223,7 @@ function trail(root,route,parts){
  if(route==='oyun'||route==='sonuclar')parents.push('oyunlar');
  else if(route==='arsiv')parents.push('etkinlikler');
  else if(parts[1]&&nav[route]&&!(route==='program'&&Number(parts[1]))&&route!=='sss')parents.push(route);
- const path=parents.map(k=>link(k,'',k?nav[k][0]:'Ana sayfa',false)).join(icon('chevron-right',14));
+ const path=parents.map((k,i)=>`<span>${i?icon('chevron-right',14):''}${link(k,'',k?nav[k][0]:'Ana sayfa',false)}</span>`).join('');
  intro.insertAdjacentHTML('beforebegin',`<nav class="wrap page-path" aria-label="Üst sayfalar">${icon('arrow-left',16)}${path}</nav>`);
 }
 function entryHint(root,requested,allowed){
@@ -231,12 +237,28 @@ function entryHint(root,requested,allowed){
 let cleanup,version=0,activeEntry=0;
 const offsets=new Map();
 const previousPages=new Map();
-function followMap(page){
- const map=page.querySelector('#baj27');
- const bar=page.querySelector('.page-nav');
- const observer=new IntersectionObserver(([entry])=>{bar.hidden=entry.isIntersecting},{rootMargin:'-90px 0px 0px'});
- observer.observe(map);
- return ()=>observer.disconnect();
+function followMap(){
+ const update=()=>header.classList.toggle('over-art',window.scrollY<24);
+ update();
+ window.addEventListener('scroll',update,{passive:true});
+ return ()=>window.removeEventListener('scroll',update);
+}
+function followTabs(page){
+ const bar=page.querySelector('.rolebar nav');
+ if(!bar)return;
+ const active=bar.querySelector('a[aria-current]');
+ const update=()=>{
+   bar.classList.toggle('has-previous',bar.scrollLeft>1);
+   bar.classList.toggle('has-next',bar.scrollLeft+bar.clientWidth<bar.scrollWidth-1);
+ };
+ bar.addEventListener('scroll',update,{passive:true});
+ const observer=new ResizeObserver(()=>{
+   if(active)bar.scrollLeft=Math.max(0,active.offsetLeft-(bar.clientWidth-active.offsetWidth)/2);
+   update();
+ });
+ observer.observe(bar);
+ if(active)observer.observe(active);
+ return observer;
 }
 function rememberPosition(){
  if(activeEntry&&history.state?.adaEntry===activeEntry)offsets.set(activeEntry,{top:window.scrollY,hash:location.hash||'#/'});
@@ -270,22 +292,17 @@ async function show(same=false){
    if(toast.dataset.page!==location.hash)toast.classList.remove('show');
  }
  const page=document.createElement('main');page.id='page';page.tabIndex=-1;
- let module;
- if(moduleName)[module]=await Promise.all([import('./pages/'+moduleName+'.js'),loadStyles(moduleName)]);
+ let module,styles=[];
+ if(moduleName)[module,styles]=await Promise.all([import('./pages/'+moduleName+'.js'),loadStyles(moduleName)]);
  if(id!==version)return;
  await module?.load?.(route,gate?[route]:parts);
  if(id!==version)return;
  if(typeof cleanup==='function')cleanup();
  cleanup=null;
+ activateStyles(styles);
  setHeader(route);setFooter(route);
  page.innerHTML=module ? module.render(route,gate?[route]:parts) : banner({title:'Sayfa bulunamadı',actions:link('','btn sun')});
- if(!route){
-   const bar=document.createElement('div');
-   bar.className='page-nav';
-   bar.hidden=true;
-   bar.innerHTML=navigation('');
-   page.querySelector('.hm-home').prepend(bar);
- }else{
+ if(route){
    trail(page,route,gate?[route]:parts);
    if(gate)entryHint(page,requested,allowed);
    else roleNav(page,route,parts);
@@ -295,11 +312,10 @@ async function show(same=false){
  activeEntry=entry;
  if(!same)page.focus({preventScroll:true});
  window.scrollTo({top:scroll,left:0,behavior:'instant'});
- const currentTab=page.querySelector('.rolebar a[aria-current]');
- if(currentTab)currentTab.parentElement.scrollLeft=Math.max(0,currentTab.offsetLeft-currentTab.parentElement.offsetLeft-30);
+ const tabObserver=followTabs(page);
  const unmount=module?.mount?.(page,route,gate?[route]:parts);
- const stopFollowing=route?null:followMap(page);
- cleanup=()=>{stopFollowing?.();if(typeof unmount==='function')unmount()};
+ const stopFollowing=route?null:followMap();
+ cleanup=()=>{tabObserver?.disconnect();stopFollowing?.();if(typeof unmount==='function')unmount()};
  rememberPosition();
  if(scroll&&!same)window.scrollTo({top:scroll,left:0,behavior:'instant'});
 }
@@ -310,7 +326,7 @@ function start(same=false){
  show(same).catch(e=>{
  if(active!==version)return;
  console.error(e);
- header.classList.remove('island-header');
+ header.classList.remove('island-header','over-art');
  document.querySelector('#page').removeAttribute('aria-busy');
  document.querySelector('#page').innerHTML=banner({title:'Sayfa açılamadı',description:esc(e.status?e.message:'Bağlantıyı kontrol edip tekrar dene.'),actions:'<a href="/#/" class="btn sun">Haritaya dön</a><button type="button" class="btn" data-retry>Yeniden dene</button>'});
  document.querySelector('[data-retry]').onclick=()=>start();

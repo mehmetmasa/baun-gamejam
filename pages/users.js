@@ -19,16 +19,16 @@ export function render() {
         <label class="field"><span>Ad veya e-posta</span>
           <input type="search" name="q" maxlength="100" autocomplete="off" placeholder="Kullanıcı ara">
         </label>
-        <button class="btn small">${icon('search',17)} Ara</button>
+        <button class="btn">${icon('search',17)} Ara</button>
         <button class="arrow" type="reset" hidden>Temizle</button>
       </form>
-      <a class="arrow" href="#/sistem">Etkinlikler ${icon('arrow-up-right',17)}</a>
     </div>
     ${archived() ? '<p class="fine muted">Arşivdeki etkinliklere kullanıcı davet edilemez ve bu etkinliklerin rolleri değiştirilemez.</p>' : ''}
     <div class="paper us-directory-body" aria-busy="true">
       <p class="us-total muted fine" role="status">Kullanıcılar yükleniyor…</p>
       <div data-users></div>
     </div>
+    <a class="arrow" href="#/sistem">Etkinlikler ${icon('arrow-up-right',17)}</a>
   </section>`
 }
 
@@ -46,9 +46,11 @@ function entry(user) {
     ['badge-check','Etkin','active'] : ['mail','Doğrulama bekliyor','waiting']
   return `<li>
     ${person(user)}
-    <div class="row us-roles">${roles.length ? roles.map(label => `<span class="badge">${label}</span>`).join('') :
-      '<span class="muted fine">Bu etkinlikte rolü yok</span>'}</div>
-    <div class="us-status ${status[2]}">${icon(status[0],17)} ${status[1]}</div>
+    <div class="us-details">
+      <div class="row us-roles">${roles.length ? roles.map(label => `<span class="badge">${label}</span>`).join('') :
+        '<span class="muted fine">Bu etkinlikte rolü yok</span>'}</div>
+      <div class="us-status ${status[2]}">${icon(status[0],17)} ${status[1]}</div>
+    </div>
     <button class="btn small line" data-edit="${esc(user.id)}" aria-label="${esc(user.name)} hesabını yönet">Yönet ${icon('chevron-right',16)}</button>
   </li>`
 }

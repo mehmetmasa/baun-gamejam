@@ -223,8 +223,14 @@ function edit(key,item={}){
       +field('date','Son gün',item.date||start,'date',''),
     sponsors:()=>name('Sponsor adı')+category(item)
       +field('url','İnternet sitesi (isteğe bağlı)',item.url,'url','placeholder="https://" pattern="https://.*" maxlength="500"',false)
-      +`<label class="field">Logo (isteğe bağlı)<input name="file" type="file" accept="image/jpeg,image/png,image/webp">
-        <small class="fine muted">JPG, PNG veya WebP · En fazla 10 MB</small></label>
+      +`<div class="field">Logo (isteğe bağlı)
+        <div class="op-upload">
+          <label class="btn small line">${icon('upload',16)} Dosya seç
+            <input name="file" type="file" aria-label="Dosya seç (sponsor logosu)" aria-describedby="op-formats" accept="image/jpeg,image/png,image/webp">
+          </label>
+          <span class="fine muted" data-filename>Dosya seçilmedi</span>
+        </div>
+        <small class="fine muted" id="op-formats">JPG, PNG veya WebP · En fazla 10 MB</small></div>
         <progress max="100" aria-label="Logo yükleniyor" hidden></progress>
         ${item.logo?'<label class="row"><input type="checkbox" name="clear"> Mevcut logoyu kaldır</label>':''}`
       +price('cash','Nakdi destek (₺)',item.cash??0,0)+area('in_kind','Ayni destek (varsa)',item.in_kind,false)
@@ -258,6 +264,10 @@ function edit(key,item={}){
     await api('/ops/'+key,{...versionOf(item),...values})
     return title+' kaydedildi.'
   })
+  if(key==='sponsors'){
+    const file=form.elements.file
+    file.onchange=()=>{form.querySelector('[data-filename]').textContent=file.files[0]?.name||'Dosya seçilmedi'}
+  }
   if(key==='inventory'){
     const kind=form.elements.kind
     const update=()=>{form.elements.qty.parentElement.firstChild.textContent=kind.value==='workspace'?'Kapasite (kişi)':'Adet'}

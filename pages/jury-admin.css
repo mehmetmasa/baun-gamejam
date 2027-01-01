@@ -3,9 +3,13 @@
 .ja-panel h2 { font-size:clamp(1.4rem,2.1vw,1.9rem) }
 .ja-panel .paper { min-width:0 }
 .ja-panel section > * + *, .ja-policy fieldset > * + * { margin-top:17px }
-.ja-panel progress { height:12px; width:100%; display:block; accent-color:var(--teal) }
+.ja-panel progress { appearance:none;display:block;width:100%;height:8px;border:0;border-radius:8px;background:var(--sand);overflow:hidden }
+.ja-panel progress::-webkit-progress-bar { background:var(--sand) }
+.ja-panel progress::-webkit-progress-value { background:var(--teal);border-radius:8px }
+.ja-panel progress::-moz-progress-bar { background:var(--teal) }
+.ja-panel .arrow { min-height:var(--tap) }
 .ja-panel .ja-judge { margin:0; padding-block:16px; border-bottom:1px dashed var(--line) }
-.ja-judge > div { flex:1 1 11rem }
+.ja-judge > div { flex:1 1 8rem }
 .ja-judge summary { color:var(--rust); font-weight:700; padding-block:4px }
 .ja-assign { align-items:end }
 .ja-assign .field { flex:1 1 10rem }
@@ -20,18 +24,18 @@
 .ja-policy fieldset + fieldset { padding-top:25px; border-top:1px solid var(--line) }
 .ja-policy [role=alert], .ja-policy .ja-error { color:var(--rust); font-weight:700 }
 .ja-policy output:not(.ja-error) { color:var(--teal) }
-.ja-policy .arrow { min-height:40px; margin-top:10px }
+.ja-policy .arrow { margin-top:10px }
 .ja-policy [data-group] { display:grid; gap:15px; grid-template-columns:minmax(0,1fr) }
-.ja-criterion, .ja-prize { display:grid; gap:12px; align-items:end; grid-template-columns:minmax(0,2fr) repeat(3,minmax(6.5rem,1fr)) 40px }
-.ja-prize { grid-template-columns:repeat(2,minmax(0,1fr)) 40px }
-.ja-policy .mini-btn { margin-bottom:4px; background:none; color:var(--rust) }
+.ja-criterion, .ja-prize { display:grid; gap:12px; align-items:end; grid-template-columns:minmax(0,2fr) repeat(3,minmax(6.5rem,1fr)) var(--tap) }
+.ja-prize { grid-template-columns:repeat(2,minmax(0,1fr)) var(--tap) }
+.ja-policy .mini-btn { width:var(--tap);height:var(--tap);margin-bottom:2px; background:none; color:var(--rust) }
 .ja-policy .mini-btn:not(:disabled):hover { background:var(--sand); color:var(--rust) }
 .ja-schedule { align-items:start; border-top:1px dashed var(--line); padding-top:22px }
 .ja-panel select { min-width:0; text-overflow:ellipsis }
 @media (max-width:760px) {
   .ja-criterion { grid-template-columns:repeat(3,minmax(0,1fr)) }
   .ja-criterion label:first-child { grid-column:1/-1; margin-right:48px }
-  .ja-criterion .mini-btn, .ja-prize .mini-btn { position:absolute; right:0; top:33px }
+  .ja-criterion .mini-btn, .ja-prize .mini-btn { position:absolute; right:0; top:28px }
   .ja-prize { grid-template-columns:minmax(0,1fr) }
   .ja-prize label:first-child { margin-right:48px }
   .ja-criterion, .ja-prize { position:relative; gap:10px; padding-bottom:16px; border-bottom:1px dashed var(--line) }

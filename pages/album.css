@@ -3,7 +3,7 @@
 .al-toolbar {gap:18px 32px}
 .al-toolbar .tabs {flex-wrap:wrap}
 .al-toolbar .tabs button {display:inline-flex;align-items:center;gap:7px}
-.al-toolbar .arrow {font-size:.93rem}
+.al-toolbar .arrow {min-height:var(--tap);font-size:var(--label)}
 .al-wall {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(22px,2.4vw,32px);align-items:stretch;margin:32px 0 0}
 .al-print {
   position:relative;padding:12px;padding-bottom:8px;border-radius:12px;background:var(--card);
@@ -17,10 +17,10 @@
 .al-print-open img {display:block;height:100%;width:100%;object-fit:cover;transition:transform .6s ease}
 .al-caption {display:block;padding:17px 5px 4px;font:700 var(--item-title)/1.22 var(--font-ui);letter-spacing:-.035em;overflow-wrap:anywhere;text-wrap:balance}
 .al-meta {display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:0 5px;font-size:.81rem;color:var(--muted);font-weight:600;margin-top:auto}
-.al-meta>span {flex:1;min-width:80px;overflow-wrap:anywhere}
+.al-meta>span:first-child {flex:1;min-width:80px;overflow-wrap:anywhere}
 .al-meta i {font-style:normal;margin-inline:1px}
-.al-print .al-bubble,.al-album .al-heart {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;min-width:44px;color:var(--ink);font-weight:700;border-radius:50px}
-.al-album .al-heart[aria-pressed=true],.al-album .al-heart:hover {color:var(--ink);background:var(--sun)}
+.al-print .al-bubble,.al-album .al-heart {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:var(--tap);min-width:var(--tap);color:var(--ink);font-weight:700;border-radius:50px}
+.al-album .al-heart[aria-pressed=true],.al-album button.al-heart:hover {color:var(--on-sun);background:var(--sun)}
 .al-album .al-heart[aria-pressed=true] .ico {fill:currentColor}
 .al-print .al-bubble:hover {background:var(--sand)}
 @media (hover:hover) {
@@ -44,8 +44,9 @@ dialog.al-view {
 .al-frame {display:grid;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);align-items:stretch}
 .al-large {position:relative;display:grid;align-items:center;padding:12px;min-height:300px;background:var(--paper)}
 .al-large img {display:block;width:100%;height:auto;max-height:72vh;object-fit:contain}
-.al-view .al-circle {display:inline-grid;place-items:center;width:42px;height:42px;border-radius:50%;color:var(--ink);background:var(--card);box-shadow:0 2px 12px #0b25332b}
-.al-view .al-circle:hover {background:var(--sun);color:var(--ink)}
+.al-view .al-circle {display:inline-grid;place-items:center;width:var(--tap);height:var(--tap);border-radius:50%;color:var(--ink);background:var(--card);box-shadow:0 2px 12px #0b25332b}
+.al-view .al-circle:hover {background:var(--sun);color:var(--on-sun)}
+.al-view .al-circle:focus-visible {outline-color:var(--sun)}
 .al-view [data-al="close"] {position:absolute;z-index:2;top:14px;right:14px}
 .al-move {position:absolute;inset:auto 0 25px;display:flex;align-items:center;justify-content:center;gap:14px}
 .al-move span {background:var(--ink);color:var(--card);padding:7px 14px;border-radius:40px;font-size:14px;font-weight:700}
@@ -59,7 +60,7 @@ dialog.al-view {
 .al-notes p {line-height:1.5}
 .al-notes b {display:inline;color:var(--ink);margin-right:3px}
 .al-add {display:flex;align-items:center;gap:7px}
-.al-add input {flex:1;min-width:0;border-radius:50px;padding:11px 15px;background:var(--card);border:1px solid var(--line);font-size:16px}
+.al-add input {flex:1;min-width:0}
 .al-add .al-circle {background:var(--ink);color:var(--paper);flex:none;box-shadow:none}
 /* Kartpostal */
 .al-write fieldset {margin:0;padding:0;border:0;min-width:0}
@@ -68,14 +69,20 @@ dialog.al-view {
 .al-pick label {display:grid;position:relative;gap:6px;font-size:13px;text-align:center;font-weight:700;cursor:pointer}
 .al-pick input {position:absolute;opacity:0;width:1px;height:1px}
 .al-pick img {width:100%;aspect-ratio:1.3;object-fit:cover;border-radius:8px;opacity:.72}
-.al-pick input:checked+img {opacity:1;box-shadow:0 3px 0 var(--sun)}
-.al-pick input:focus-visible+img {outline:2px solid var(--ink);outline-offset:2px}
+.al-pick input:checked+img {opacity:1;box-shadow:0 0 0 3px var(--sun)}
+.al-pick .ico {display:none;position:absolute;top:6px;right:6px;width:24px;height:24px;padding:4px;background:var(--sun);color:var(--on-sun);border-radius:50%;stroke-width:3}
+.al-pick input:checked~.ico {display:block}
+.al-pick input:focus-visible+img {outline:2px solid var(--ink);outline-offset:3px}
 .al-write summary {cursor:pointer;font-weight:700}
 .al-write details p {margin-top:8px;overflow-wrap:anywhere}
 .al-review-item {display:grid;grid-template-columns:180px minmax(0,1fr) minmax(150px,190px);gap:24px;align-items:center;overflow-wrap:anywhere}
 .al-review-item h3 {margin:8px 0}
-.al-review-item>img {width:100%;aspect-ratio:1.5;object-fit:cover;border-radius:8px}
 .al-review-item>.row {justify-content:flex-end}
+.al-review-item>.row:empty {display:none}
+@media(min-width:961px){
+  .al-review-item>.row .btn {width:100%}
+  .al-review-item:has(>.row:empty) {grid-template-columns:180px minmax(0,1fr)}
+}
 @media(max-width:960px){
   .al-wall {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:34px}
   .al-review-item {grid-template-columns:160px minmax(0,1fr)}
@@ -92,14 +99,22 @@ dialog.al-view {
 @media(max-width:650px){
   .al-wall {grid-template-columns:minmax(0,1fr)}
   .al-meta {font-size:.8rem}
-  .al-toolbar .tabs {gap:7px}
-  .al-toolbar .tabs button {font-size:14px;padding:9px 14px}
+  .al-toolbar .tabs {gap:6px}
+  .al-toolbar .tabs button {font-size:var(--meta);padding:9px clamp(8px,2.4vw,14px)}
   .al-toolbar .arrow {font-size:14px}
   .al-review-item {display:block}
-  .al-review-item>img {margin-bottom:14px;aspect-ratio:2}
   .al-review-item>.row {margin-top:18px}
+  .al-review-item>.row .btn {flex:1 1 auto}
   .al-tail .ada-stamp {width:64px}
   .al-tail {gap:12px}
+}
+@media(max-width:530px){
+  .al-toolbar .tabs button {flex-grow:1}
+  .al-toolbar .tabs:has(:nth-child(5)) button {flex-basis:28%}
+  .al-toolbar .tabs:has(:nth-child(5)) button:nth-child(n+4) {flex-basis:40%}
+}
+@media(max-width:359px){
+  .al-toolbar .tabs:not(:has(:nth-child(5))) button {flex-basis:40%}
 }
 @media(max-width:415px){
   .al-pick {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:13px}
@@ -113,7 +128,8 @@ dialog.al-view {
 .al-dates{align-items:flex-end;gap:12px 20px;margin-top:24px}
 .al-dates .field:first-child{width:min(100%,290px)}
 .al-dates :is(.field,.field select){max-width:100%}
-.al-dates .arrow{min-height:44px;font-size:var(--meta)}
+.al-dates :is(select,input){height:var(--control)}
+.al-dates .arrow{min-height:var(--tap);font-size:var(--meta)}
 .al-dates>span{margin:0 0 12px auto;font-weight:650}
 .al-pages{justify-content:center;margin-top:30px}
 .al-photo video,.al-review-item :is(img,video){width:100%;height:100%;object-fit:cover}
@@ -129,14 +145,17 @@ dialog.al-view {
 .al-view :is(.al-small-actions button,.al-report){min-height:34px;display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:var(--caption);font-weight:700}
 .al-view .al-report{margin-top:8px}
 .al-view :is(.al-small-actions button,.al-report):hover{color:var(--ink);text-decoration:underline}
-.al-album span.al-heart{min-width:0;color:var(--muted)}
-.al-album span.al-heart:hover{background:none;color:var(--muted)}
+.al-album span.al-heart{color:var(--muted)}
 .al-view [role=alert],.al-write [role=alert]{color:var(--rust);font-size:var(--meta);margin-top:8px}
 .al-write .grid2{gap:14px}
-.al-write .field:has(input[type=file]){gap:13px}
-.al-write .field:has(input[type=file])+p{margin-top:-10px}
-.al-write input[type=file]{font-size:var(--meta);min-width:0;width:100%}
-.al-write input::file-selector-button{border:0;border-radius:99px;background:var(--sand);padding:11px 15px;color:var(--ink);font:inherit;margin-right:10px;cursor:pointer}
+.al-upload .row{gap:10px;flex-wrap:nowrap}
+.al-upload label{position:relative;cursor:pointer;flex:none}
+.al-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.al-upload label:focus-within{outline:2px solid var(--ink);outline-offset:3px}
+.al-upload [data-filename]{overflow-wrap:anywhere;font-weight:500;flex:1}
+.al-upload :is(label,.mini-btn){min-height:var(--tap)}
+.al-upload .mini-btn{width:var(--tap)}
+.al-upload p{font-weight:400}
 .al-write progress{width:100%;accent-color:var(--teal)}
 .al-review-item :is(img,video){height:auto;max-height:360px;object-fit:contain;border-radius:8px}
 .al-flag{border-left:3px solid var(--rust);padding:4px 12px;margin:12px 0;font-size:var(--meta)}
@@ -148,6 +167,10 @@ dialog.al-view {
  .al-dates>span{margin-left:0}
  .al-dates .field{flex:1 0 auto}
  .al-dates>button{margin-right:auto}
+}
+@media(max-width:375px){
+ .al-upload .row:has([data-discard]:not([hidden])){display:grid;grid-template-columns:1fr auto}
+ .al-upload label{grid-column:1/-1}
 }
 
 /* Public-only projector view */
@@ -163,7 +186,13 @@ dialog.al-view {
 .al-screen figcaption p{margin-top:5px;color:var(--muted)}
 .al-live>.between{border-top:1px solid var(--line);padding-top:15px}
 .al-live>.between .row{gap:8px}
-@media(max-width:510px){.al-live>.between .btn{font-size:.8rem;padding:8px 12px}}
+@media(max-width:700px){
+ .al-screen figure{grid-template-rows:minmax(0,auto) auto;align-content:center}
+ .al-screen :is(video,img){height:auto;max-height:100%}
+ .al-live>.between .row{width:100%}
+ .al-live>.between .btn{flex:1;min-height:var(--tap);padding:8px 10px;font-size:var(--meta)}
+ .al-live>.between .mini-btn{width:var(--tap);height:var(--tap)}
+}
 .al-expand {display:none}
 .al-preview {display:grid;justify-items:center;gap:14px}
 .al-fan {display:flex;justify-content:center;padding-block:12px}
@@ -172,11 +201,9 @@ dialog.al-view {
 .al-fan img+img {margin-left:-18px;transform:rotate(3deg)}
 .al-fan img:nth-child(3){transform:rotate(8deg)}
 .al-preview:hover .arrow {text-decoration:underline;text-underline-offset:.2em}
-.al-album .al-heart[aria-pressed=true],.al-album button.al-heart:hover,.al-view .al-circle:hover {color:#123955}
 @media(max-width:700px){
  .al-toolbar{gap:12px 16px}
  .al-toolbar .tabs{width:100%}
- .al-toolbar .arrow{min-height:40px}
  .al-expand{display:inline-flex}
  .al-dates:not(.expanded){display:none}
  .al-dates{margin-top:15px}

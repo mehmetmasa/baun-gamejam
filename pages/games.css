@@ -1,7 +1,7 @@
 /* Oyun iskelesi */
 .gm-page {--gm-breath:clamp(46px,6.6vw,90px)}
 .gm-page .eyebrow {display:inline-flex;align-items:center;gap:7px}
-.gm-page .arrow,.gm-page .tabs button,.gm-page .btn,.gm-poll .btn {min-height:44px}
+.gm-page .arrow {min-height:var(--tap)}
 .gm-filters,.gm-jury-head,.gm-total,.gm-card-actions {
   display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap
 }
@@ -10,7 +10,7 @@
   background:var(--sand);color:var(--ink);border-radius:30px;min-width:25px;
   padding:2px 7px;font-size:.88rem;font-variant-numeric:tabular-nums
 }
-.gm-filters .arrow.active,.gm-page [data-bookmark][aria-pressed=true] {color:var(--ink)}
+.gm-filters .arrow.active [data-count] {background:var(--sun);color:var(--on-sun)}
 .gm-page [aria-pressed=true]:is([data-bookmark],.arrow) svg {fill:currentColor}
 .gm-page .gm-art img,.gm-cover img,.gm-poll img,.gm-finalist img,.gm-next img {
   display:block;aspect-ratio:16/9;width:100%;height:auto;object-fit:cover
@@ -46,8 +46,8 @@
   position:absolute;right:12px;top:12px;box-shadow:0 3px 7px #07264425;display:grid;place-items:center;
   width:44px;height:44px;border-radius:50%;color:var(--ink);background:var(--paper);transition:background .2s
 }
-.gm-bookmark:hover,.gm-bookmark[aria-pressed=true] {background:var(--sun)}
-.gm-bookmark:focus-visible {outline:0;background:var(--sun);color:var(--ink)}
+.gm-bookmark:is(:hover,:focus-visible,[aria-pressed=true]) {background:var(--sun);color:var(--on-sun)}
+.gm-bookmark:focus-visible {outline:0}
 .gm-bookmark:focus-visible svg {outline:2px solid currentColor;outline-offset:3px;border-radius:3px}
 .gm-posters .gm-caption {position:relative;margin-top:var(--inset);padding:0 var(--inset) 21px;flex:1}
 .gm-posters .gm-caption .eyebrow {color:var(--muted);letter-spacing:.14em;font-size:.77rem}
@@ -55,7 +55,6 @@
 .gm-posters .gm-caption h2 a:hover,.gm-posters .gm-card-actions .arrow:hover {color:var(--hover);text-decoration:underline 2px var(--sun);text-underline-offset:.24em}
 .gm-posters .gm-card-actions {padding:0 var(--inset) calc(var(--inset) + 6px)}
 .gm-posters .gm-card-actions .arrow {color:var(--ink)}
-.gm-posters .gm-card-actions .btn svg {fill:currentColor;width:16px}
 
 /* Sandık ve seyirci oylaması */
 .gm-ballot {
@@ -81,8 +80,8 @@
   padding:10px 14px;cursor:pointer;border-radius:11px;background:var(--paper);transition:background .15s
 }
 .gm-poll label:hover {background:var(--sand)}
-.gm-poll label:has(:checked) {background:var(--sun);color:var(--ink)}
-.gm-poll input[type=radio] {width:19px;height:19px;padding:0;margin:0;accent-color:var(--ink)}
+.gm-poll label:has(:checked) {background:var(--sun);color:var(--on-sun)}
+.gm-poll input[type=radio] {width:19px;height:19px;padding:0;margin:0;accent-color:var(--on-sun)}
 .gm-poll img {border-radius:5px}
 .gm-poll small {display:block;color:inherit;margin-top:2px}
 .gm-poll .gm-submit {margin-top:13px}
@@ -99,11 +98,11 @@
 .gm-cover span {
   width:clamp(55px,6.4vw,82px);aspect-ratio:1;display:grid;place-items:center;position:absolute;
   top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;
-  color:var(--ink);background:var(--sun);box-shadow:var(--lift);transition:background .2s
+  color:var(--on-sun);background:var(--sun);box-shadow:var(--lift);transition:background .2s
 }
 .gm-cover span svg {fill:currentColor;margin-left:5%}
 .gm-cover:hover img {transform:scale(1.035)}
-.gm-cover:hover span {background:var(--paper)}
+.gm-cover:hover span {background:var(--paper);color:var(--ink)}
 .gm-how h2,.gm-score-head h2,.gm-jury-head h2,.gm-finalists h2 {
   font-size:var(--section-title);letter-spacing:-.025em;line-height:1.15
 }
@@ -113,7 +112,7 @@
 .gm-how p {display:flex;gap:14px;align-items:start;line-height:1.5;color:var(--muted);margin-top:14px}
 .gm-how p b {display:block;color:var(--ink);font-weight:700;font-size:.96rem;margin-bottom:1px}
 .gm-how svg.ico {color:var(--ink);margin-top:2px}
-.gm-detail .gm-detail-actions,.gm-award-text .row {gap:24px;margin-top:27px}
+.gm-detail .gm-detail-actions,.gm-award-text>.row {gap:24px;margin-top:27px}
 .gm-next {margin-top:var(--gm-breath);padding-top:27px;border-top:1px dashed var(--line)}
 .gm-next a:last-child {display:flex;align-items:center;gap:17px}
 .gm-next img {width:clamp(88px,11vw,131px);border-radius:4px}
@@ -133,7 +132,7 @@
 .gm-prize-game .gm-cover span svg {width:50%}
 .gm-medal {
   position:absolute;display:grid;place-items:center;left:12px;
-  width:clamp(36px,4vw,52px);aspect-ratio:1;border-radius:50%;color:var(--ink);background:var(--sun);
+  width:clamp(36px,4vw,52px);aspect-ratio:1;border-radius:50%;color:var(--on-sun);background:var(--sun);
   box-shadow:var(--lift);pointer-events:none;top:12px;z-index:1
 }
 .gm-medal svg {width:48%;height:auto;z-index:1}
@@ -181,7 +180,7 @@
   background:var(--sand);border-radius:9px;color:var(--ink);transition:background .18s
 }
 .gm-scale input:enabled:hover+span {background:var(--line)}
-.gm-scale input[type=radio]:checked+span {background:var(--sun);color:var(--ink)}
+.gm-scale input[type=radio]:checked+span {background:var(--sun);color:var(--on-sun);box-shadow:inset 0 0 0 2px var(--on-sun)}
 .gm-scale input:disabled {cursor:default}
 .gm-scale input:focus-visible+span {outline:2px solid var(--ink);outline-offset:1px}
 @container(max-width:503px) {
@@ -214,7 +213,7 @@
   .gm-review {grid-template-columns:minmax(0,1fr) minmax(410px,1.3fr)}
   .gm-scorecard.paper {padding:22px}
   .gm-finalist {grid-template-columns:32% 1fr auto;padding-inline:0}
-  .gm-award-text .row {gap:16px}
+  .gm-award-text>.row {gap:16px}
 }
 @media(max-width:840px) {
   .gm-review,.gm-detail,.gm-winner {grid-template-columns:1fr}
@@ -246,7 +245,8 @@
   .gm-ballot p {font-size:1rem}
   .gm-status {width:100%}
   .gm-review-info .gm-print {margin-top:5px}
-  .gm-scorecard.paper {padding:24px 15px}
+  .gm-scorecard.paper {padding:22px 16px}
+  .gm-scorecard .gm-submit .btn {padding-inline:13px;font-size:var(--label)}
   .gm-submit .btn {flex:1 0 auto}
   .gm-ledger .gm-card {display:flex;flex-direction:column;gap:18px;align-items:stretch}
   .gm-ledger .gm-poster {width:100%;align-self:center}
@@ -258,12 +258,11 @@
 }
 @media(max-width:390px) {
   .gm-posters .gm-card {--inset:18px}
-  .gm-scorecard.paper {padding:21px 8px}
   .gm-total {gap:8px}
   .gm-finalist {grid-template-columns:28% 1fr auto;gap:10px}
   .gm-finalist .eyebrow {font-size:.72rem}
   .gm-page .gm-finalist h3 {font-size:1.2rem}
-  .gm-winner .gm-award-text .row {gap:10px}
+  .gm-winner .gm-award-text>.row {gap:10px}
   .gm-filters .tabs button {padding-inline:12px}
   .gm-poll label {gap:9px;padding:9px}
   .gm-print-note {font-size:.92rem;padding:11px 1% 4px}
@@ -275,7 +274,9 @@
 
 /* Etkinlik arşivi ve canlı değerlendirme */
 .gm-page,.gm-poll {overflow-wrap:anywhere}
-.gm-editions {margin-bottom:clamp(24px,4vw,48px);padding-bottom:20px;border-bottom:1px dashed var(--line)}
+.gm-editions a {gap:.3em}
+.gm-editions a span::before {content:'· '}
+.gm-editions {margin-bottom:clamp(20px,2.4vw,32px);padding-bottom:20px;border-bottom:1px dashed var(--line)}
 .gm-editions a,.gm-filters button {white-space:normal;text-align:left}
 .gm-edition-heading,.gm-until {margin-bottom:24px}
 .gm-posters .gm-caption>p {
@@ -295,11 +296,21 @@
 .gm-ranking :is(th,td) {text-align:right;padding:16px 8px;border-block-end:1px solid var(--line)}
 .gm-ranking th:first-child {text-align:left;width:60%}
 .gm-ranking th small {display:block;font-weight:500;color:var(--muted)}
-.gm-ranking .arrow {white-space:normal}
+.gm-ranking .arrow {white-space:normal;text-align:left}
 .gm-ballot-copy,.gm-jury-head .row,.gm-credits>*,.gm-poll label span {min-width:0}
 @media(max-width:670px) {
   .gm-credits {grid-template-columns:minmax(0,1fr)}
   .gm-editions a,.gm-filters button {font-size:.875rem;min-height:44px}
   .gm-ranking :is(th,td) {padding:10px 4px;font-size:.95rem}
   .gm-ranking th:first-child {width:50%}
+}
+@media(max-width:540px) {
+  .gm-editions.tabs {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(88px,100%),1fr));gap:6px;padding-bottom:16px}
+  .gm-editions.tabs a {padding:8px 4px;flex-direction:column;text-align:center;gap:2px;border-radius:13px;text-wrap:balance}
+  .gm-editions a span {font-size:var(--caption);font-weight:600}
+  .gm-editions a span::before {content:none}
+  .gm-edition-heading {gap:6px 12px;margin-bottom:16px}
+  .gm-edition-heading h2 {flex:1;font-size:1.28rem;text-wrap:pretty}
+  .gm-ranking th .arrow {font-size:inherit}
+  .gm-scorecard .gm-submit {gap:8px}
 }

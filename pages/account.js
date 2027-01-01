@@ -150,7 +150,8 @@ function panel(){
   return banner({title:'Panelim',eyebrow:esc(person.name)+' · '+esc(person.label),description:esc(session.event.name)+' · '+campInfo().range})+`
   <div class="wrap section ac-board">
     <section class="ac-next paper">
-      <span class="eyebrow">${esc(session.event.name)}</span><h2>${esc(title)}</h2><p>${esc(text)}</p>
+      ${stamp('JAM ADASI','compass')}
+      <span class="eyebrow">Sıradaki adım</span><h2>${esc(title)}</h2><p>${esc(text)}</p>
       <div class="row"><a class="btn sun" href="#/${path}">${action} ${icon('arrow-right',18)}</a>
       ${key==='katilimci'?arrow('jam','Game Jam'):''}</div>
     </section>
@@ -173,10 +174,10 @@ function settings(){
   const person=profile()
   return banner({eyebrow:esc(session.event.name),title:'Hesabım',description:'Profilini düzenle veya erişim bilgilerini güncelle.'})+`
   <section class="wrap section ac-settings">
-    <div><aside class="ac-passport paper">
+    <aside class="ac-passport paper">
       <div class="ac-pass-id"><img src="assets/avatar-${account.avatar}.webp" alt=""><div><small>${esc(person.label)}</small><h2>${esc(account.name)}</h2></div></div>
       <div class="ac-pass-bottom"><div><strong>${esc(session.event.name)}</strong><p>${campInfo().range}<br>${campInfo().place}</p></div>${stamp('JAM ADASI','sailboat')}</div>
-    </aside><button class="arrow" data-signout>${icon('log-out',18)} Çıkış yap</button></div>
+    </aside>
     <div class="stack ac-edit">
       <form class="paper stack" data-action="profile"><h2>Profil bilgileri</h2>
         <label class="field">Ad soyad<input name="name" required minlength="2" maxlength="80" autocomplete="name" value="${esc(account.name)}"></label>
@@ -193,6 +194,7 @@ function settings(){
         <div class="between"><button class="btn">Şifreyi değiştir</button>${arrow('giris/unuttum','Şifremi unuttum')}</div>
       </form>
     </div>
+    <button class="arrow" data-signout>${icon('log-out',18)} Çıkış yap</button>
   </section>`
 }
 

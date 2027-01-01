@@ -26,12 +26,13 @@ dialog.ada-play {
 }
 .ada-play .ap-head h2 {font:700 clamp(20px, 3.3vw, 33px)/1.1 var(--font-ui); margin:0;color:var(--ink); letter-spacing:-.035em;}
 .ada-play .ap-head p {font-size:12px; color:var(--muted);font-weight:600;margin:3px 0 0;}
-.ada-play .ap-controls {gap:6px}
+.ada-play .ap-controls {gap:6px;flex:none}
+.ada-play .ap-head>div:first-child {min-width:0;overflow-wrap:anywhere}
 .ada-play .ap-controls button {
   background:var(--card); color:var(--ink);border:1px solid var(--line);
-  padding:0; border-radius:50%; width:40px; height:40px;display:grid; place-items:center; cursor:pointer;
+  padding:0; border-radius:50%; width:var(--tap); height:var(--tap);display:grid; place-items:center; cursor:pointer;
 }
-.ada-play .ap-controls button:hover {background:var(--sun)}
+.ada-play .ap-controls button:hover {background:var(--sun);color:var(--on-sun)}
 .ada-play [hidden] {display:none!important}
 .ada-play .ap-stage {
   position:relative; width:100%; aspect-ratio:900 / 520; isolation:isolate;
@@ -46,16 +47,16 @@ dialog.ada-play {
 .ada-play .ap-intro img { object-fit:cover; z-index:-2; }
 .ada-play .ap-intro {
   display:flex; flex-direction:column; align-items:center;justify-content:center;
-  gap:clamp(12px,2.3vw,24px);background:#0723417a;isolation:isolate;
+  gap:clamp(12px,2.3vw,24px);background:#072341aa;isolation:isolate;
 }
 .ada-play .ap-intro:has(img:not([hidden])) { justify-content:end;padding-bottom:5%; }
 .ada-play .ap-intro:has(img:not([hidden])):before {
   content:""; position:absolute;inset:0;z-index:-1;
-  background:linear-gradient(0deg,#072847e0,transparent 65%);
+  background:linear-gradient(0deg,#072847ed,#072847a6 38%,transparent 78%);
 }
 .ada-play .ap-intro h3 {
   font: 700 clamp(23px, 4.3vw, 47px)/1.06 var(--font-ui);
-  text-align:center;letter-spacing:-.025em;color:var(--card);text-shadow:0 2px 7px #09244287;
+  text-align:center;letter-spacing:-.025em;color:var(--cream);text-shadow:0 2px 7px #092442b0;
   max-width:90%;margin:0;
 }
 .ada-play .ap-intro .btn { font-size:clamp(13px,1.5vw,16px); min-height:44px; padding:.7em 1.4em }
@@ -75,7 +76,6 @@ dialog.ada-play {
   .ada-play .ap-rule {gap:8px}
   .ada-play .ap-score {order:-1; justify-content:space-between;font-size:16px;}
   .ada-play .ap-head p {font-size:11px}
-  .ada-play .ap-controls button {width:36px;height:36px}
   .ada-play .ap-controls {gap:4px}
   .ada-play .ap-head h2 {font-size:clamp(18px,5.5vw,26px)}
 }

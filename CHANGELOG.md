@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## 1.0.1 · 1 Ocak 2027
+
+- Üç etkinlik kapağının yüksekliği ve ana eylem konumu eşitlendi. Etkinlik ayarları ön izlemesi ana sayfa ile aynı kuralları kullanıyor.
+- Üst menü sayfalar arasında sabit kalıyor. Seçili, üzerine gelinen ve klavye odağındaki bağlantılar aynı çizgiyi kullanıyor.
+- Açık ve koyu tema renkleri, mobil rol sekmeleri, başvuru ve yönetim filtreleri, dosya alanları, oyun ve albüm denetimleri düzenlendi.
+- [Arayüz standardı](docs/ARAYUZ.md), piksel ölçen üç tarayıcı testi ve yerel karşılaştırma galerisi eklendi.
+
 ## 1.0.0 · 1 Ocak 2027
 
 - Tarayıcıda çalışan tasarım, kalıcı SQLite kayıtları ve etkinlik bazında yetkilendirilmiş TypeScript API’si ile birleştirildi. Önceki prototipin tarayıcı kayıtları gerçek hesap veya başvuru olarak içe aktarılmaz.

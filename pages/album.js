@@ -31,7 +31,7 @@ function heart(item) {
 }
 function photo(item) {
   return `<article class="al-print" data-id="${esc(item.id)}">
-    <button data-al="open" class="al-print-open" data-id="${esc(item.id)}">
+    <button data-al="open" class="al-print-open" data-id="${esc(item.id)}" aria-haspopup="dialog">
       <span class="al-photo">${media(item)}${item.visibility==='event'?'<span class="al-private">'+icon('lock',14)+' Etkinliğe özel</span>':''}</span>
       <span class="al-caption">${esc(item.title)}</span>
     </button>
@@ -160,9 +160,15 @@ async function writePostcard(root) {
   const today = new Date(Date.now()+10800000).toISOString().slice(0,10)
   const day = today<start?start:today>end?end:today
   const modal = dialog('Yeni paylaşım',`<form class="al-write stack">
-    <label class="field">Fotoğraf veya video<input type="file" name="media" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label>
-    <p class="muted fine">JPG, PNG veya WebP en fazla 10 MB. MP4 veya WebM en fazla 40 MB.</p>
-    <fieldset><legend>Dosya yerine bir kartpostal seçebilirsin</legend><div class="al-pick">${artOptions.map(([art,title],i) => `<label><input type="radio" name="art" value="${art}" ${i===0?'checked':''}><img alt="" src="assets/${art}.webp">${title}</label>`).join('')}</div></fieldset>
+    <div class="field al-upload">Fotoğraf veya video
+      <div class="row"><label class="btn small line">${icon('upload',16)} Dosya seç
+        <input type="file" name="media" aria-label="Dosya seç (fotoğraf veya video)" aria-describedby="al-formats" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label>
+        <span class="fine muted" data-filename>Dosya seçilmedi</span>
+        <button class="mini-btn" type="button" data-discard aria-label="Seçilen dosyayı kaldır" hidden>${icon('x',16)}</button>
+      </div>
+      <p class="muted fine" id="al-formats">JPG, PNG veya WebP en fazla 10 MB. MP4 veya WebM en fazla 40 MB.</p>
+    </div>
+    <fieldset><legend>Dosya yerine bir kartpostal seçebilirsin</legend><div class="al-pick">${artOptions.map(([art,title],i) => `<label><input type="radio" name="art" value="${art}" ${i===0?'checked':''}><img alt="" src="assets/${art}.webp">${icon('check',16)}${title}</label>`).join('')}</div></fieldset>
     <label class="field" data-alt hidden>Görsel betimleme<input name="alt" maxlength="200" placeholder="Karede ne görünüyor?"></label>
     <div class="grid2"><label class="field">Kamp günü<input required type="date" name="day" min="${esc(start)}" max="${esc(end)}" value="${esc(day)}"></label>
     <label class="field">Albüm<select name="category">${categories.map(c=>`<option>${c}</option>`).join('')}</select></label></div>
@@ -179,15 +185,25 @@ async function writePostcard(root) {
     ${mine.length?`<details><summary>Son paylaşımlarım (${mine.length})</summary>${mine.map(p=>`<p class="fine">${esc(p.title)} · ${labels[p.status]}</p>`).join('')}</details>`:''}
   </form>`)
   const form = modal.querySelector('form'), progress = form.querySelector('progress'), button = form.querySelector('[type=submit]')
+  const discard = form.querySelector('[data-discard]')
   let fileId
-  form.elements.media.onchange = () => {
+  function updateMedia() {
     fileId = null
     const file = form.elements.media.files[0]
+    form.elements.alt.value = ''
+    form.querySelector('[data-filename]').textContent = file?.name || 'Dosya seçilmedi'
+    discard.hidden = !file
     form.querySelector('fieldset').hidden = !!file
     form.querySelector('[data-alt]').hidden = !file
     const limit = file?.type.startsWith('video/')?40:10
     form.elements.media.setCustomValidity(file?.size>limit*1024*1024?'En fazla '+limit+' MB yükleyebilirsin.':'')
     form.elements.media.reportValidity()
+  }
+  form.elements.media.onchange = updateMedia
+  discard.onclick = () => {
+    form.elements.media.value = ''
+    updateMedia()
+    form.elements.media.focus()
   }
   form.onsubmit = async ev => {
     ev.preventDefault()
@@ -202,7 +218,7 @@ async function writePostcard(root) {
     const error = form.querySelector('[role=alert]')
     error.hidden = true
     button.disabled = true
-    form.elements.media.disabled = true
+    discard.disabled = form.elements.media.disabled = true
     try {
       if (file.name) {
         delete data.art
@@ -219,7 +235,7 @@ async function writePostcard(root) {
       error.hidden = false
     } finally {
       button.disabled = false
-      form.elements.media.disabled = false
+      discard.disabled = form.elements.media.disabled = false
       progress.hidden = true
     }
   }

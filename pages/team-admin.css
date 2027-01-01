@@ -26,7 +26,8 @@
 .ta-admin h2 + p {margin-top:5px}
 .ta-rules {display:grid;gap:10px;font-size:var(--label)}
 .ta-rules .ico {margin-right:5px}
-.ta-rules summary,.ta-history summary {font-weight:700;padding-block:8px}
+.ta-rules summary,.ta-history summary {font-weight:700;padding-block:8px;min-height:var(--tap)}
+.ta-admin .arrow,.ta-editor .arrow {min-height:var(--tap)}
 .ta-rules details {color:var(--rust)}
 .ta-rules details p {color:var(--ink)}
 .ta-team {display:flex;flex-direction:column;gap:16px;padding:clamp(18px,2.4vw,28px)}
@@ -69,7 +70,8 @@
   .ta-schedule dl {grid-area:auto;padding-block:12px;border-top:1px dashed var(--line)}
 }
 @media(max-width:480px) {
-  .ta-schedule dl div {display:grid;gap:1px}
+  .ta-schedule dl div {gap:8px;align-items:baseline;font-size:var(--meta)}
+  .ta-schedule dd {text-align:right}
   .ta-person {gap:8px}
   .ta-idea {font-size:var(--caption);gap:4px}
   .ta-fields {grid-template-columns:minmax(0,1fr);gap:8px}
@@ -79,4 +81,8 @@
   .ta-person {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}
   .ta-idea {grid-column:1}
   .ta-person .mini-btn {grid-column:2;grid-row:1/3}
+}
+@media(max-width:360px) {
+  .ta-schedule dl div {display:grid;gap:1px}
+  .ta-schedule dd {text-align:left}
 }

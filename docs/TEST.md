@@ -1,13 +1,14 @@
 # Test ve performans raporu
 
-**1 Ocak 2027 · Jam Adası 1.0.0**
+**1 Ocak 2027 · Jam Adası 1.0.1**
 Yerel ortam macOS arm64, Node.js 22.23.4, npm 10.9.9, SQLite ve başsız Google Chrome. Yalnız sentetik kayıtlar kullanıldı. Gerçek kullanıcı veritabanına ve kurumsal hizmetlere istek yapılmadı.
 
 | Denetim | Sonuç |
 | --- | --- |
 | `npm run check` | TypeScript katmanında hata yok |
 | `npm test` | 92 geçti, 0 başarısız, 0 atlandı |
-| `npm run test:e2e` | 11 geçti, 0 başarısız, 0 atlandı |
+| `npm run test:e2e` | 14 geçti, 0 başarısız, 0 atlandı |
+| `npm run test:ui` | 69 sayfa ve durum, 414 görünüm, 276 ekran görüntüsü, 0 uyarı |
 | `npm run test:performance` | 672 ölçülen istek, beklenmeyen yanıt yok |
 | `npm audit --omit=dev` | Denetim tarihinde bilinen açık bildirilmedi |
 | SQLite bütünlük ve yabancı anahtar denetimleri | Hata yok. WAL yedeği ayrı bir geçici dosyaya geri yüklendi. |
@@ -45,7 +46,7 @@ Numaralar dönem projesindeki 24 kritik davranışa karşılık gelir. Aynı sen
 
 ## Tarayıcı ve dağıtım
 
-Chrome senaryoları kayıt ve profil, başvuru ve davet, etkinlik oluşturma, eğitim ve QR, albüm, bildirimler, organizasyon, arşiv, jüri ve oylama, teslim ve oyun yalıtımı, ana sayfa ve gece temasını kapsar. Düzen kontrollerinde 320–1440 piksel aralığında örnek ekranlar denendi. Tarayıcı testlerini ekran görüntüleriyle yeniden çalıştırmak için proje kökünde şu komutu kullanın.
+Chrome senaryoları kayıt ve profil, başvuru ve davet, etkinlik oluşturma, eğitim ve QR, albüm, bildirimler, organizasyon, arşiv, jüri ve oylama, teslim ve oyun yalıtımı, ana sayfa ve gece temasını kapsar. Düzen kontrollerinde 320–1920 piksel aralığında örnek ekranlar denendi. [Arayüz standardı](ARAYUZ.md) etkinliklerin kapak ölçülerini, menü hizasını ve tema denetimini açıklar. Tarayıcı testlerini ekran görüntüleriyle yeniden çalıştırmak için proje kökünde şu komutu kullanın.
 
 ```sh
 EVIDENCE_DIR=tmp/ekranlar npm run test:e2e
@@ -54,6 +55,8 @@ EVIDENCE_DIR=tmp/ekranlar npm run test:e2e
 [Üretim testi](../tests/production.test.ts) geçici disk veritabanı, ayrı yönetici ve ters vekil başlığı kullanır. Şifresiz HTTP istekleri engellendi. Üretim çerezi, demo girişinin kapanması ve kaynakların istemciye sunulmaması kontrol edildi. TLS sertifikası, fiziksel telefon kamerası, gerçek SMTP, canlı GitHub profili ve güncel ClamAV imzaları bu testin kapsamında değildir. Compose yapılandırması doğrulandı. Docker imajı çalıştırma doğrulaması yapılmadı.
 
 ## Yerel yük ölçümü
+
+Bu değerler 1.0.0 sürümündeki sunucu ölçümünden alınmıştır. 1.0.1 sürümünde sunucu kodu değişmedi.
 
 [Ölçüm aracı](../scripts/performance.ts), aynı makinede bellek içi SQLite ve geçici HTTP sunucusu kullanır. 18 ısınma isteğinden sonra her adımda en fazla 24 istek birlikte çalıştı. Ölçüm, önceden hazırlanmış oturum ve yüklenmiş örnek belge ile başladı. Dosya aktarımı ve parola türetme süreleri dahil edilmedi.
 

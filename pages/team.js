@@ -52,6 +52,7 @@ function edit(title,fields,label,save) {
       error.focus()
     } finally {submit.disabled=false}
   }
+  return form
 }
 
 function supportCards(instructor=false) {
@@ -109,7 +110,7 @@ function project() {
       ${submission?`<h3>${esc(submission.title)}</h3><p class="muted">Sürüm ${submission.version} · ${submission.final?'Kesinleşti':'Teslim edildi'}</p>`:'<p class="muted">Henüz bir sürüm teslim edilmedi.</p>'}
       <p class="muted">Son teslim ${date(data.end)}</p>
       ${link('teslim',submission?'Sürümleri incele':'Teslim sayfası')}
-      ${equipment.length?`<div class="tz-divider"></div><h3>Çalışma alanı ve ekipman</h3>
+      ${equipment.length?`<div class="tz-divider"></div><h3 class="eyebrow">Çalışma alanı ve ekipman</h3>
         ${equipment.map(item=>`<p class="muted"><b>${esc(item.name)}</b> · ${item.qty} ${item.kind==='workspace'?'kişilik':'adet'}<br>${esc(item.location)}</p>`).join('')}`:''}
     </div></aside>`
 }
@@ -134,10 +135,15 @@ function teamPage(parts) {
 }
 
 function editProfile(team) {
-  edit('Takım profili',`<label class="field">Takım adı<input required maxlength="50" name="name" value="${esc(team.name)}"></label>
+  const profile=edit('Takım profili',`<label class="field">Takım adı<input required maxlength="50" name="name" value="${esc(team.name)}"></label>
     <label class="field">Kısa tanıtım<textarea name="bio" maxlength="500" rows="3">${esc(team.bio)}</textarea></label>
     <label class="field">GitHub deposu<input type="url" name="repo" value="${esc(team.repo)}" placeholder="https://github.com/takim/oyun" maxlength="180"></label>
-    <label class="field">Takım logosu · JPG, PNG veya WebP, en fazla 10 MB<input type="file" accept="image/jpeg,image/png,image/webp" name="logo"></label>
+    <label class="field">Takım logosu
+      <span class="fine muted">JPG, PNG veya WebP, en fazla 10 MB</span>
+      <span class="tz-file">${icon('upload',18)}<span data-filename>Logo seç</span>
+        <input type="file" accept="image/jpeg,image/png,image/webp" name="logo">
+      </span>
+    </label>
     ${team.logo?'<label><input type="checkbox" name="remove"> Mevcut logoyu kaldır</label>':''}
     <progress aria-label="Logo yükleniyor" max="100" hidden></progress>`,'Kaydet',async (values,form)=>{
       const file=values.get('logo')
@@ -149,6 +155,8 @@ function editProfile(team) {
       }
       await api('/teams/profile',{teamId:team.id,name:values.get('name'),bio:values.get('bio'),repo:values.get('repo'),logo})
     })
+  const logo=profile.elements.namedItem('logo')
+  logo.onchange=()=>profile.querySelector('[data-filename]').textContent=logo.files[0]?.name||'Logo seç'
 }
 
 function mountTeam(page) {
