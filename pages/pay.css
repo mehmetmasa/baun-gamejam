@@ -50,6 +50,7 @@
   .pay-rate b{display:block}
 }
 @media(max-width:520px){
+  [data-pay-form]>.row .btn{flex:1 1 100%}
   .pay-sum{width:100%;display:flex;justify-content:space-between;align-items:center;gap:4px 12px;flex-wrap:wrap;text-align:left}
   .pay-rate .btn{width:100%}
   .pay-filters .tabs{display:grid;grid-template-columns:auto 1fr 1fr auto;width:100%;gap:6px}

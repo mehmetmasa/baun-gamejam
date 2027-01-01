@@ -28,7 +28,29 @@ test('Mobil teslim, jüri sürümü, yayın ve tarayıcı izolasyonu',async t=>{
   }
   async function inspect(page:Page,name:string) {
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),name+' yatay taşma')
-    if (process.env.EVIDENCE_DIR) await page.screenshot({path:process.env.EVIDENCE_DIR+'/'+name+'.png',fullPage:true})
+    if (!process.env.EVIDENCE_DIR) return
+    await page.evaluate(async()=>{window.scrollTo(0,0);await document.fonts.ready})
+    await page.locator('#toast.show').waitFor({state:'detached'})
+    await page.screenshot({path:process.env.EVIDENCE_DIR+'/'+name+'.png',fullPage:true,animations:'disabled'})
+  }
+  async function checkForm(page:Page,name:string) {
+    for (const width of [320,768,1466,375]) {
+      await page.setViewportSize({width,height:900})
+      for (const mode of ['light','dark']) {
+        if (await page.locator('html').getAttribute('data-mode')!==mode) await page.locator('#siteheader [data-theme]').click()
+        const label=name+'-'+width+'-'+mode
+        const bounds=await page.locator('.sf-form').evaluate(form=>{
+          const box=form.getBoundingClientRect()
+          return [...form.querySelectorAll('button, input, video, .sf-file, .sf-summary, .sf-shots img')].every(el=>{
+            const r=el.getBoundingClientRect()
+            return !r.width || (r.left>=box.left-1 && r.right<=box.right+1 && r.left>=0 && r.right<=innerWidth+1)
+          })
+        })
+        assert.ok(bounds,label+' form kenarlarını aşıyor')
+        if (width===375 || width===1466) await inspect(page,label)
+      }
+    }
+    await page.locator('#siteheader [data-theme]').click()
   }
 
   // The child writes its own status. Browser automation does not bypass sandbox checks.
@@ -50,11 +72,26 @@ test('Mobil teslim, jüri sürümü, yayın ve tarayıcı izolasyonu',async t=>{
     })) await form.locator('[name="'+field+'"]').fill(value)
     await form.locator('[type="submit"]').click()
     await form.locator('[value="fener"]').check()
+    await form.locator('[data-upload="screenshots"]').setInputFiles('assets/kare-1.webp')
+    await form.locator('[data-shots] img').waitFor()
+    await form.locator('[name=video]').fill('http://example.test/video')
+    await form.locator('[type="submit"]').click()
+    assert.ok(await form.locator('[name=video]').evaluate((el:HTMLInputElement)=>!el.validity.valid))
+    await form.locator('[data-video-source=upload]').click()
+    await form.locator('[data-upload=video]').setInputFiles('tests/fixtures/clip.webm')
+    await form.locator('[data-video-remove]').waitFor()
+    await member.waitForFunction(()=>document.querySelector('video')!.readyState>=1)
+    await checkForm(member,'teslim-gorseller')
+    await form.locator('[type="submit"]').click()
+    assert.equal(await form.locator('[data-media-summary]').innerText(),'1 ekran görüntüsü · Video yüklendi')
+    await form.locator('[data-edit-media]').click()
+    await form.locator('[data-video-remove]').waitFor()
     await form.locator('[type="submit"]').click()
     await form.locator('[data-upload="file"]').setInputFiles({name:'dalgalar.html',mimeType:'text/html',buffer:html})
     await form.locator('[data-file-remove]').waitFor()
     await form.locator('[name="source"]').fill('https://example.test/source')
     for(const id of [1,2,3]) await form.locator('[name="duty-'+id+'"]').fill(id===3?'Tasarım':'Programlama')
+    await checkForm(member,'teslim-ekip')
     await form.locator('[type="submit"]').click()
     await member.locator('dialog [data-confirm]').click()
     await member.locator('.sb-history [data-final]').click()
@@ -71,6 +108,9 @@ test('Mobil teslim, jüri sürümü, yayın ve tarayıcı izolasyonu',async t=>{
     assert(game)
     const guest=await open(0,'oyun/'+game.slug)
     await guest.locator('h1').first().waitFor()
+    await guest.locator('[data-trailer]').first().click()
+    await guest.waitForFunction(()=>document.querySelector<HTMLVideoElement>('.sb-play video')!.readyState>=1)
+    await guest.locator('.sb-play [data-dismiss]').click()
     await guest.locator('[data-html-game]').first().click()
     const frame=guest.locator('.sb-play iframe')
     assert.equal(await frame.getAttribute('sandbox'),'allow-scripts')

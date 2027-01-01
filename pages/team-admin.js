@@ -25,8 +25,9 @@ function personRow(person, editable) {
 }
 
 function teamCard(team, people, mutable) {
+  const status = team.finalVersion ? `Sürüm ${team.finalVersion} kesinleşti` : team.submissions ? `${team.submissions} sürüm · Onay bekliyor` : 'Teslim bekliyor';
   return `<article class="paper ta-team">
-    <header class="between"><h3>${esc(team.name)}</h3><span class="badge ${team.submissions ? 'gold' : ''}">${team.submissions ? 'Teslim edildi' : 'Teslim bekliyor'}</span></header>
+    <header class="between"><h3>${esc(team.name)}</h3><span class="badge ${team.finalVersion ? 'gold' : ''}">${status}</span></header>
     ${people.length ? `<ul>${people.map(p => personRow(p, mutable)).join('')}</ul>` : '<p class="muted">Bu takımda henüz kimse yok.</p>'}
     <div class="ta-progress fine">
       <div class="between"><b>${team.done} / ${team.tasks} görev tamamlandı</b><span>${team.notes} günlük kaydı</span></div>
@@ -36,25 +37,30 @@ function teamCard(team, people, mutable) {
   </article>`;
 }
 
-function teamHistory(history) {
-  return `<details class="ta-history">
-    <summary>Dağılım geçmişi <span class="badge">${history.length}</span></summary>
-    ${history.length ? history.map(item => `<article>
+function historyEntries(history) {
+  return history.map(item => `<article tabindex="-1">
       <div class="between"><strong>${esc(item.actor)}</strong><span class="muted fine">${date(item.created_at)}</span></div>
       <p>${esc(item.reason)}</p>
       ${item.roster.map(group => `<p class="fine muted"><b>${esc(group.name)}</b> · ${group.members.map(esc).join(', ') || 'Üye yok'}</p>`).join('')}
-    </article>`).join('') : '<p class="muted">Henüz bir dağılım kaydı yok.</p>'}
+    </article>`).join('');
+}
+
+function teamHistory(history, count, before) {
+  return `<details class="ta-history">
+    <summary>Dağılım geçmişi <span class="badge">${count}</span></summary>
+    ${history.length ? historyEntries(history) : '<p class="muted">Henüz bir dağılım kaydı yok.</p>'}
+    ${before ? `<button type="button" class="btn small line" data-history-before="${before}">Önceki kayıtları göster</button>` : ''}
   </details>`;
 }
 
-export function adminView({settings: s, start, end, participants, teams, history}) {
+export function adminView({settings: s, start, end, now, participants, teams, history, historyCount, historyBefore, extensions}) {
   const mutable = session.event.state !== 'archived';
   const submitted = teams.some(team => team.submissions > 0);
   const missing = participants.filter(p => !p.complete);
   const unassigned = participants.filter(p => p.teamId == null);
   const coders = participants.filter(p => p.track === 'programmer').length;
   const grouped = Map.groupBy(participants, p => p.teamId);
-  const status = Date.now() < start ? 'Başlamadı' : Date.now() < end ? 'Yarışma sürüyor' : 'Süre doldu';
+  const status = now < start ? 'Başlamadı' : now < end ? 'Yarışma sürüyor' : 'Süre doldu';
   return banner({
     title: 'Takımlar ve Game Jam', eyebrow: esc(session.event.name),
     description: mutable ? 'Takımları oluştur, fikir kartlarını ve oyunların ilerleyişini takip et.' : 'Arşivdeki takım dağılımı ve yarışma kayıtları.',
@@ -73,6 +79,14 @@ export function adminView({settings: s, start, end, participants, teams, history
       </dl>
       ${mutable ? action('extend', 'Süreyi uzat', 'timer') : ''}
     </section>
+    ${extensions.length ? `<details class="ta-history">
+      <summary>Süre uzatmaları <span class="badge">${extensions.length}</span></summary>
+      ${extensions.map(entry=>`<article>
+        <div class="between"><strong>${esc(entry.actor)}</strong><span class="muted fine">${date(entry.created_at)}</span></div>
+        <p>${esc(entry.reason)}</p>
+        <p class="fine muted">${date(entry.previous)} → ${date(entry.deadline)}</p>
+      </article>`).join('')}
+    </details>` : ''}
     <section class="stack">
       <header class="between">
         <div><h2>Takım dağılımı</h2>
@@ -92,7 +106,7 @@ export function adminView({settings: s, start, end, participants, teams, history
       <div class="grid2">${teams.map(team => teamCard(team, grouped.get(team.id) || [], mutable)).join('')}</div>
       ${teams.length ? `<div><a class="arrow" href="#/yonetim/teslimler">Oyun teslimlerini incele ${icon('arrow-right', 17)}</a></div>` : ''}
     </section>
-    ${teamHistory(history)}
+    ${teamHistory(history, historyCount, historyBefore)}
   </div>`;
 }
 
@@ -136,6 +150,19 @@ function editDialog(title, body, label, endpoint, payload, confirmation) {
   return modal;
 }
 
+function promptRow(field = {}) {
+  return `<div class="ta-prompt" data-prompt-id="${esc(field.id || '')}">
+    <label class="field">Alan adı<input name="promptLabel" required maxlength="48" value="${esc(field.label || '')}" placeholder="Örn. Ses efekti"></label>
+    <button class="mini-btn" type="button" aria-label="Alanı kaldır" title="Alanı kaldır" data-prompt-remove>${icon('x', 18)}</button>
+    <label class="field">Girdi türü
+      <select name="promptKind">${[['text','Kısa metin'],['sentence','Uzun metin'],['color','Renk seçici']].map(([value,label]) =>
+        `<option value="${value}" ${field.kind === value ? 'selected' : ''}>${label}</option>`).join('')}
+      </select>
+    </label>
+    <label class="field">Adet<input type="number" name="promptCount" required min="1" max="6" value="${field.count ?? 1}"></label>
+  </div>`;
+}
+
 function editSettings({settings: s}) {
   const count = (name, label, max, min = 0) => `<label class="field">${label}
     <input type="number" name="${name}" required min="${min}" max="${max}" value="${s[name]}"></label>`;
@@ -147,8 +174,12 @@ function editSettings({settings: s}) {
       <div class="ta-fields">${count('teamCount','Takım sayısı',100,1)}${count('programmers','Programcı',20)}${count('designers','Tasarımcı',20)}</div>
       <output class="fine muted"></output>
     </fieldset>
-    <fieldset><legend>Her fikir kartında</legend>
+    <fieldset><legend>Fikir kartı</legend>
       <div class="ta-fields">${count('concepts','Kavram',6)}${count('colors','Renk',6)}${count('sentences','Cümle',6)}</div>
+      <p class="fine muted ta-help">Kullanmayacağın alanlara 0 yaz. İstersen en fazla 6 özel alan ekleyebilirsin.</p>
+      <div class="ta-prompts">${s.prompts.map(promptRow).join('')}</div>
+      <button type="button" class="btn small line" data-prompt-add>${icon('plus', 17)} Özel alan ekle</button>
+      <p class="fine muted ta-help" data-changed hidden>Alanları değiştirirsen katılımcıların kartlarını tamamlaması gerekebilir. Değişmeyen alanlardaki yanıtlar korunur.</p>
     </fieldset>
     <label class="field">Fikir kartı son tarihi (Türkiye saati)
       <input type="datetime-local" name="ideaDeadline" required value="${original}"></label>
@@ -157,15 +188,38 @@ function editSettings({settings: s}) {
       const result = {theme: v.theme.trim(), ideaDeadline: v.ideaDeadline === original ? s.ideaDeadline : timestamp(v.ideaDeadline)};
       for (const key of ['teamCount','programmers','designers','concepts','colors','sentences']) result[key] = Number(v[key]);
       if (result.programmers + result.designers < 1 || result.programmers + result.designers > 20) throw new Error('Her takımda 1–20 kişi olmalı.');
-      if (!result.concepts && !result.colors && !result.sentences) throw new Error('Fikir kartı için en az bir alan seç.');
+      result.prompts = [...form.querySelectorAll('.ta-prompt')].map(row => ({
+        id: row.dataset.promptId || undefined, label: row.querySelector('[name=promptLabel]').value.trim(),
+        kind: row.querySelector('[name=promptKind]').value, count: Number(row.querySelector('[name=promptCount]').value)
+      }));
+      if (!result.concepts && !result.colors && !result.sentences && !result.prompts.length) throw new Error('Fikir kartı için en az bir alan seç.');
       return result;
     }, 'Jam ayarları kaydedildi.');
   const form = modal.querySelector('form');
+  const list = form.querySelector('.ta-prompts');
+  const add = form.querySelector('[data-prompt-add]');
+  const changed = form.querySelector('[data-changed]');
   const update = () => {
     const v = Object.fromEntries(new FormData(form));
     const size = Number(v.programmers) + Number(v.designers);
     form.querySelector('output').value = `Takım başına ${size} kişi, toplam ${size * Number(v.teamCount)} katılımcı.`;
+    add.disabled = list.children.length >= 6;
   };
+  add.onclick = () => {
+    list.insertAdjacentHTML('beforeend', promptRow());
+    changed.hidden = false;
+    update();
+    list.lastElementChild.querySelector('input').focus();
+  };
+  list.onclick = e => {
+    const remove = e.target.closest('[data-prompt-remove]');
+    if (!remove) return;
+    remove.closest('.ta-prompt').remove();
+    changed.hidden = false;
+    update();
+    add.focus();
+  };
+  list.parentElement.oninput = () => { changed.hidden = false; };
   form.oninput = update;
   update();
 }
@@ -245,6 +299,21 @@ function preview({teams, participants}) {
 }
 
 export function mountAdmin(root, data) {
+  const older = root.querySelector('[data-history-before]');
+  if (older) older.onclick = async () => {
+    older.disabled = true;
+    try {
+      const {history, historyBefore} = await api('/teams/history?before=' + older.dataset.historyBefore);
+      if (!older.isConnected) return;
+      const last = older.previousElementSibling;
+      older.insertAdjacentHTML('beforebegin', historyEntries(history));
+      if (history.length) last.nextElementSibling.focus();
+      if (historyBefore) older.dataset.historyBefore = historyBefore;
+      else older.remove();
+    } catch (error) {
+      toast(error.message);
+    } finally { older.disabled = false; }
+  };
   if (session.event.state === 'archived') return;
   const actions = {settings: editSettings, extend: extendTime, preview};
   root.querySelectorAll('[data-ta]').forEach(button => {

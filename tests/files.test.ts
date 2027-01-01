@@ -153,6 +153,62 @@ test('Yalnız geçerli video kapsayıcıları yüklenebilir, özgün video parç
   await author.post(media).attach('file', fake, 'gecersiz.mp4').expect(400)
 })
 
+test('Tanıtım videosu sürüme bağlı kalır. Albüm, diğer takımlar ve yayımlanmamış oyunlar birbirinden ayrılır.',async()=>{
+  const owner=await as(1,'kis'), teammate=await as(2,'kis'), other=await as(4,'kis')
+  const jury=await as(7,'kis'), staff=await as(8,'kis'), guest=await as(0,'kis')
+  const submit='/api/submissions'
+  const body={
+    title:'Dalgalar',genre:'Macera',engine:'Canvas',technologies:'JavaScript',
+    description:'Kayalardan kaç.',controls:'Yön tuşlarıyla ilerle.',cover:'fener',
+    url:'https://example.test/dalgalar',source:'https://example.test/source',baseVersion:0,
+    members:[1,2,3].map(id=>({id,duty:id===3?'Tasarım':'Programlama'}))
+  }
+  const upload=async(path:string,kind=media):Promise<string>=>
+    (await owner.post(kind).attach('file',path).expect(201)).body.id
+  const video=await upload('tests/fixtures/clip.webm')
+  const albumVideo=await upload('tests/fixtures/clip.mp4')
+  const screenshot=await upload('assets/kare-1.webp','/api/files?kind=cover')
+  const image=await upload('assets/kare-2.webp')
+  const album={title:'Oyun tanıtımı',story:'Takım oyunu ilk kez deniyor.',visibility:'public',category:'Ada hayatı',
+    day:one("SELECT start FROM events WHERE id='kis'")!.start}
+  await owner.post('/api/album').send({...album,fileId:albumVideo}).expect(201)
+  await owner.post(submit).send({...body,video:albumVideo}).expect(409)
+  await owner.post(submit).send({...body,video:image}).expect(422)
+  await owner.post(submit).send({...body,video:screenshot}).expect(404)
+  await owner.post(submit).send({...body,screenshots:[screenshot,screenshot]}).expect(422)
+  await teammate.post(submit).send({...body,video}).expect(404)
+  await owner.post(submit).send({...body,video,screenshots:[screenshot]}).expect(201)
+  await owner.post('/api/album').send({...album,fileId:video}).expect(404)
+  await owner.post(submit).send({...body,baseVersion:1,screenshots:[video]}).expect(404)
+  const latest=await teammate.post(submit).send({...body,baseVersion:1,video,screenshots:[screenshot]}).expect(201)
+  const endpoint=submit+'/'+latest.body.id
+  const visible=(await teammate.get(submit).expect(200)).body.versions
+  assert.deepEqual(visible.map((row:{video:string})=>row.video),[video,video])
+  const file='/api/files/'+video
+  run('UPDATE files SET created_at=? WHERE id=?',Date.now()-25*3600000,video)
+  purgeOrphans()
+  await teammate.get(file).expect(200)
+  await staff.get(file).expect(200)
+  await jury.get(file).expect(404)
+  await guest.get(file).expect(404)
+  await other.get(file).expect(404)
+  await (await as(1,'2027')).get(file).expect(404)
+  const member=one("SELECT team_id,track FROM team_members WHERE user_id=1 AND event_id='kis'")!
+  run("DELETE FROM team_members WHERE user_id=1 AND event_id='kis'")
+  try { await owner.get(file).expect(404) }
+  finally {
+    run("INSERT INTO team_members(event_id,team_id,user_id,track) VALUES('kis',?,1,?)",member.team_id,member.track)
+  }
+  await teammate.post(endpoint+'/final').send({}).expect(200)
+  await jury.get(file).expect(200)
+  await guest.get(file).expect(404)
+  await staff.post(endpoint+'/publish').send({}).expect(200)
+  const clip=await guest.get(file).set('Range','bytes=0-31').expect(206)
+  assert.equal(clip.headers['content-type'],'video/webm')
+  assert.equal(clip.headers['content-length'],'32')
+  await guest.get('/api/files/'+screenshot).expect(200)
+})
+
 test('Atölye dosyası paylaşılmadan önce gizlidir ve görevi biten personele kapanır', async () => {
   const trainer = await as(5)
   const student = await as(1)

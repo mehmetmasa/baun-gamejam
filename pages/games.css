@@ -296,7 +296,7 @@
 .gm-ranking :is(th,td) {text-align:right;padding:16px 8px;border-block-end:1px solid var(--line)}
 .gm-ranking th:first-child {text-align:left;width:60%}
 .gm-ranking th small {display:block;font-weight:500;color:var(--muted)}
-.gm-ranking .arrow {white-space:normal;text-align:left}
+.gm-ranking .arrow {white-space:normal;text-align:left;max-width:100%;overflow-wrap:anywhere;line-height:1.35}
 .gm-ballot-copy,.gm-jury-head .row,.gm-credits>*,.gm-poll label span {min-width:0}
 @media(max-width:670px) {
   .gm-credits {grid-template-columns:minmax(0,1fr)}

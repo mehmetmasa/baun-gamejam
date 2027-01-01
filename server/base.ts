@@ -2,12 +2,11 @@ import { DatabaseSync } from 'node:sqlite'
 import { dirname, resolve } from 'node:path'
 import { mkdirSync } from 'node:fs'
 import type { Request } from 'express'
+import {defaultPath} from './environment.ts'
 export {notify} from './alerts.ts'
-
-export const production = process.env.NODE_ENV === 'production'
-export const demo = !production && process.env.DEMO !== 'false'
+export {production,demo,evaluation} from './environment.ts'
 export const dbPath = process.env.NODE_ENV === 'test' ? ':memory:' :
-  resolve(process.env.DATABASE_PATH || (production ? 'data/production.sqlite' : 'data/development.sqlite'))
+  resolve(process.env.DATABASE_PATH || defaultPath)
 if (dbPath!==':memory:') mkdirSync(dirname(dbPath),{recursive:true,mode:0o700})
 export const db = new DatabaseSync(dbPath)
 db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;')

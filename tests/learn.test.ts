@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {as} from './helper.ts'
 import {all,one,run} from '../server/base.ts'
 import {attendanceSummary,attendanceSummaries} from '../server/learn.ts'
+import {samplePdf} from './pdf.ts'
 
 const path='/api/learn/lesson'
 const lesson=()=>one<{id:number}>("SELECT id FROM lessons WHERE event_id='2027' ORDER BY id LIMIT 1")!.id
@@ -42,8 +43,9 @@ test('Eğitim planında etkinlik sınırı, salon, ekip ve zaman çakışmaları
   await mentor.get(path+'/'+id+'/staff').expect(403)
   await manager.post(path+'/'+id+'/delete').send({}).expect(200)
   await manager.post(path+'/'+id+'/delete').send({}).expect(404)
-  const activity={title:'Gün sonunda',day:data.day,room:data.room,time:data.time}
+  const activity={title:'Gün sonunda',day:data.day,room:'ÖĞRENİM Salonu',time:data.time}
   const item=await manager.post('/api/learn/activity').send(activity).expect(200)
+  await manager.post(path).send({...data,room:'öğrenim  salonu'}).expect(409)
   await manager.post('/api/learn/activity/'+item.body.id+'/delete').send({}).expect(200)
 })
 
@@ -83,6 +85,13 @@ test('Geç katılım, mazeret, eşik, kesinleştirme ve gerekçeli düzeltme ge�
   await assistant.post(route+'/qr').send({open:true}).expect(409)
   assert.equal(attendanceSummary('2027',4).rate,60)
   assert.equal(attendanceSummaries('2027').get(4)?.atRisk,true)
+  const warnings=()=>all(`SELECT user_id FROM notifications WHERE event_id='2027' AND subject='Devam uyarısı'
+      AND body LIKE 'Devam koşulları güncellendi.%'`).map(r=>r.user_id)
+  await organizer.post('/api/learn/settings').send({...settings,threshold:60}).expect(200)
+  assert.equal(attendanceSummaries('2027').get(4)?.atRisk,false)
+  await organizer.post('/api/learn/settings').send(settings).expect(200)
+  await organizer.post('/api/learn/settings').send({...settings,qrSeconds:90}).expect(200)
+  assert.deepEqual(warnings(),[4])
   const correction={id:4,status:'excused',previous:'late',reason:'Geçerli mazeret sunuldu'}
   await assistant.post(route+'/attendance').send(correction).expect(200)
   assert.equal(attendanceSummary('2027',4).excused,1)
@@ -92,6 +101,33 @@ test('Geç katılım, mazeret, eşik, kesinleştirme ve gerekçeli düzeltme ge�
   assert.equal(history[0].previous,'late')
   assert.equal(attendanceSummary('2026',1).eligible,true)
   assert.equal(attendanceSummary('2026',4).eligible,false)
+})
+
+test('Sunum, video, kaynak kodu ve bağlantı türleri gerçek içerik ve erişim kurallarıyla eşleşir',async()=>{
+  const teacher=await as(5),student=await as(2)
+  const route=path+'/'+lesson(),upload='/api/files?kind=material'
+  const pdf=(await teacher.post(upload).attach('file',await samplePdf(),'slayt.pdf').expect(201)).body.id
+  const clip=(await teacher.post(upload).attach('file','tests/fixtures/clip.mp4').expect(201)).body.id
+  const slides={title:'Kamera sunumu',kind:'slides',fileId:pdf}
+  await teacher.post(route+'/material').send({...slides,kind:'video'}).expect(422)
+  await teacher.post(route+'/material').send({...slides,kind:'source'}).expect(422)
+  await teacher.post(route+'/material').send({...slides,fileId:clip}).expect(422)
+  await teacher.post(route+'/material').send(slides).expect(201)
+  await teacher.post(route+'/material').send(slides).expect(409)
+  await teacher.post(route+'/material').send({kind:'video',fileId:clip,title:'Kamera hareketi'}).expect(201)
+  const source='  if (x < 0) {\n    x = 0\n  }\n'
+  await teacher.post(route+'/material').send({kind:'source',title:'Kamera',body:source}).expect(201)
+  const link={kind:'link',title:'Ek okuma',url:'https://example.test/okuma'}
+  await teacher.post(route+'/material').send({...link,url:'http://example.test/okuma'}).expect(422)
+  await teacher.post(route+'/material').send(link).expect(201)
+  const {body}=await student.get(route).expect(200)
+  assert.deepEqual(body.materials.slice(0,4).map((m:{kind:string})=>m.kind),['link','source','video','slides'])
+  assert.equal(body.materials[1].body,source)
+  assert.equal(body.materials[2].mime,'video/mp4')
+  assert.equal(body.materials[3].mime,'application/pdf')
+  await student.get('/api/files/'+pdf).expect(200)
+  await student.get('/api/files/'+clip).set('Range','bytes=0-63').expect(206)
+  await (await as(7)).get('/api/files/'+pdf).expect(404)
 })
 
 test('Materyal, katılımcı sorusu, tek eğitmen yanıtı ve kişiye özel değerlendirme',async()=>{

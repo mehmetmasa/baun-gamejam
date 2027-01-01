@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import test from 'node:test'
 import { chromium } from 'playwright-core'
 
@@ -37,7 +39,24 @@ test('Sistem yöneticisi arşivden taslak oluşturur, görünümü düzenler ve 
   await form.locator('input[name=end]').fill('2099-05-16')
   await form.locator('button[type=submit]').click()
   await page.locator('select[name=logo]').selectOption('compass')
-  assert.equal(await page.locator('.ev-settings input:is([type=color],[name=color])').count(),0)
+  const color=page.getByLabel('Vurgu rengi seç')
+  const hex=page.getByLabel('Vurgu rengi',{exact:true})
+  const restore=page.getByRole('button',{name:'Sarıya dön'})
+  const accent=()=>page.locator('.ev-phase').evaluate(el=>getComputedStyle(el).backgroundColor)
+  assert.equal(await color.inputValue(),'#ffd05b')
+  assert.equal(await accent(),'rgb(255, 208, 91)')
+  assert(await restore.isDisabled())
+  await hex.fill('#112233')
+  assert.equal(await hex.getAttribute('aria-invalid'),'true')
+  assert.equal(await hex.evaluate(el=>(el as HTMLInputElement).checkValidity()),false)
+  assert.equal(await accent(),'rgb(255, 208, 91)')
+  await restore.click()
+  assert(await hex.evaluate(el=>(el as HTMLInputElement).checkValidity()))
+  assert.equal(await hex.inputValue(),'#FFD05B')
+  await color.fill('#a9e3ea')
+  assert.equal(await hex.inputValue(),'#A9E3EA')
+  assert.equal(await accent(),'rgb(169, 227, 234)')
+  assert.equal(await page.locator('html').evaluate(el=>getComputedStyle(el).getPropertyValue('--sun').trim()),'#ffd05b')
   await page.locator('select[name=cover]').selectOption('amfi')
   await page.locator('select[name=state]').selectOption('published')
   await page.locator('input[name=quotaProgrammer]').fill('22')
@@ -50,19 +69,39 @@ test('Sistem yöneticisi arşivden taslak oluşturur, görünümü düzenler ve 
   await page.reload()
   assert.equal(await page.locator('input[name=quotaProgrammer]').inputValue(),'22')
   assert.equal(await page.locator('select[name=logo]').inputValue(),'compass')
+  assert.equal(await color.inputValue(),'#a9e3ea')
+  assert.equal(await accent(),'rgb(169, 227, 234)')
   assert.equal(await page.locator('input[name=question]').last().inputValue(),'Kimler başvurabilir?')
-  for(const width of [360,390,768,820,1024,1440]){
+  for(const width of [320,360,390,768,820,1024,1440]){
     await page.setViewportSize({width,height:820})
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth),'Yatay taşma, genişlik '+width)
+    if(process.env.EVIDENCE_DIR && [390,1440].includes(width)){
+      await mkdir(process.env.EVIDENCE_DIR,{recursive:true})
+      for (const mode of ['light','dark']){
+        if(await page.locator('html').getAttribute('data-mode')!==mode)await page.locator('#siteheader [data-theme]').click()
+        await page.locator('.ev-accent').evaluate(el=>el.scrollIntoView({block:'center'}))
+        await page.screenshot({animations:'disabled',path:join(process.env.EVIDENCE_DIR,'tema-'+width+'-'+mode+'.png')})
+      }
+    }
   }
-  await page.locator('#siteheader [data-theme]').click()
+  if(await page.locator('html').getAttribute('data-mode')!=='dark')await page.locator('#siteheader [data-theme]').click()
   assert.equal(await page.locator('html').getAttribute('data-mode'),'dark')
   const selected=new URL(page.url()).search
   await page.goto(host+'/'+selected+'#/')
   await page.locator('.island-title h1').waitFor()
   assert.match(await page.locator('.island-title h1').innerText(),/Kıyı\s+Kampı/)
   assert.equal(await page.locator('.map-art').getAttribute('src'),'assets/amfi.webp')
+  assert.equal(await page.locator('.aboard').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(169, 227, 234)')
+  await page.goto(host+'/'+selected+'#/arsiv/2026')
+  assert.equal(await page.locator('.ar-archive .btn.sun').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 208, 91)')
   await page.goto(host+'/'+selected+'#/sss')
   await page.getByText('Kimler başvurabilir?',{exact:true}).first().waitFor()
+  await page.goto(host+'/'+selected+'#/organizasyon/ayarlar')
+  await restore.click()
+  await page.locator('.ev-settings button[type=submit]').click()
+  await page.locator('[data-ev-state]').filter({hasText:'Yayında'}).waitFor()
+  await page.reload()
+  assert.equal(await color.inputValue(),'#ffd05b')
+  assert.equal(await accent(),'rgb(255, 208, 91)')
   assert.deepEqual(errors,[])
 })

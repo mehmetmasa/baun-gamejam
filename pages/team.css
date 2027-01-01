@@ -64,7 +64,7 @@
 .tz-ticket .eyebrow{color:var(--sun);font-size:clamp(.73rem,1.08vw,.84rem);margin-bottom:7px;letter-spacing:.085em}
 .tz-ticket strong{font-size:clamp(1.05rem,1.64vw,1.3rem);font-weight:700;line-height:1.35;display:block;letter-spacing:-.01em;color:var(--card)}
 .tz-display{font-size:.82rem;color:var(--sand);padding-block:25px;min-width:210px}
-.tz-clock{display:block;font-weight:700;font-size:clamp(2.15rem,3.9vw,3.28rem);line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:.015em;color:var(--card)}
+.tz-clock{display:block;font-family:system-ui,sans-serif;font-weight:700;font-size:clamp(2.15rem,3.9vw,3.28rem);line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:.015em;color:var(--card)}
 .tz-display .tz-clock{margin:0 0 3px}
 .tz-passage{width:100%;max-width:435px;justify-self:center;align-self:center}
 .tz-boat{animation:tz-drift 5s ease-in-out infinite;transform-origin:0 0}
@@ -93,7 +93,13 @@
 .tz-credit{min-height:58px;border-top:1px solid var(--line);padding-block:9px 1px}
 .tz-credit small{color:var(--muted)}
 .tz-pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.tz-pairs input[type=color]{width:100%;height:48px;cursor:pointer;border:none;padding:4px;border-radius:6px;background:var(--sand)}
+.tz-modal input[type=color]{width:100%;height:var(--control);cursor:pointer;border:1px solid var(--line);padding:4px;border-radius:6px;background:var(--sand)}
+.tz-modal input[type=color]:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.tz-pairs .field{align-content:space-between}
+.tz-answer{margin-top:16px}
+.tz-answer h4{margin:0 0 4px;font-size:var(--label);color:var(--ink)}
+.tz-answer p{font-size:var(--body);white-space:pre-wrap}
+.tz-answer .tz-swatches{margin-top:8px}
 
 @media (max-width:1000px){
  .tz-members{gap:13px}
@@ -162,7 +168,7 @@
  .tz-ticket .tz-clock{font-size:clamp(1.7rem,7.45vw,2.2rem);line-height:1.25}
  .tz-ticket .eyebrow{font-size:clamp(.68rem,2.85vw,.77rem);letter-spacing:.045em}
  .tz-display .eyebrow{margin-bottom:3px}
- .tz-passage{width:113%;max-width:none;justify-self:end}
+ .tz-passage{width:100%;max-width:none;justify-self:end}
  .tz-cut{gap:5px 10px;padding:14px 14px 16px;flex-wrap:wrap}
  .tz-cut strong{font-size:.94rem}
  .tz-ideas{margin:36px 0 0;gap:22px}
@@ -181,6 +187,7 @@
  .tz-swatches span{font-size:.76rem}
 }
 @media(max-width:360px){
+ .tz-pairs{grid-template-columns:minmax(0,1fr);gap:12px}
  .tz-members{gap:18px 8px}
  .tz-members .tz-face{width:38px}
  .tz-members strong{font-size:.91rem}

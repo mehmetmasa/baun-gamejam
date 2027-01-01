@@ -19,6 +19,9 @@ test('Teslim süresi, yetki ve içerik sunucuda doğrulanır',async()=>{
   const member = await as(1,'kis')
   await member.get(path+'/manage').expect(403)
   await member.post(path).send({...body,source:'geçersiz'}).expect(422)
+  await member.post(path).send({...body,video:'https://demo:password@example.test/clip.mp4'}).expect(422)
+  await member.post(path).send({...body,video:'https:example.test/clip.mp4'}).expect(422)
+  await member.post(path).send({...body,video:'http://example.test/clip.mp4'}).expect(422)
   await member.post(path).send({...body,url:'javascript:alert(1)'}).expect(422)
   await member.post(path).send({...body,url:''}).expect(422)
   await member.post(path).send({...body,members:body.members.slice(1)}).expect(409)
@@ -39,7 +42,8 @@ test('Eşzamanlı teslim, sürüm geçmişi, jüri kilidi, HTML5 izolasyonu ve y
   const file=upload.body.id
   await teammate.post(path).send({...body,file}).expect(404)
   assert.equal((await member.get(path).expect(200)).body.versions.length,0)
-  const responses=await Promise.all([member,teammate].map(agent=>agent.post(path).send(body)))
+  const trailer='https://example.test/fragman.mp4'
+  const responses=await Promise.all([member,teammate].map(agent=>agent.post(path).send({...body,video:trailer})))
   assert.deepEqual(responses.map(r=>r.status).sort(),[201,409])
   const first=responses.find(r=>r.status===201)!.body
   const second=(await member.post(path).send({...body,file,url:'',baseVersion:1}).expect(201)).body
@@ -48,6 +52,8 @@ test('Eşzamanlı teslim, sürüm geçmişi, jüri kilidi, HTML5 izolasyonu ve y
   assert.deepEqual(versions.map((row:{version:number})=>row.version),[2,1])
   assert.equal(versions[0].file,file)
   assert.equal(versions[1].file,'')
+  assert.equal(versions[1].video,trailer)
+  assert.equal(versions[0].video,'')
   await other.post(endpoint+'/final').send({}).expect(403)
   await (await as(8,'2027')).post(endpoint+'/final').send({}).expect(404)
   await staff.post(endpoint+'/publish').send({}).expect(409)

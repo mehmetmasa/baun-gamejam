@@ -20,3 +20,4 @@ playwright-report/
 taslaklar.html
 assets/ada.png
 *.zip
+dist/

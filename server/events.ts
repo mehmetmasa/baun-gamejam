@@ -1,11 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto'
 import type { Router } from 'express'
 import { z } from 'zod'
-import { all, audit, check, db, event, one, requireRole, run, tx, type EventRow } from './base.ts'
+import { all, audit, check, db, event, evaluation, one, requireRole, run, tx, type EventRow } from './base.ts'
 import { install as installArchive, snapshotStaff } from './archive.ts'
 import { copyJamRules } from './teams.ts'
 import { issueDue } from './docs.ts'
 import { juryPolicy } from './games.ts'
+import { brandAccent, validAccent } from '../pages/event-accent.js'
 
 const scene = z.enum(['ada','aksam','amfi','atolye','degirmen','gece','iskele','kutuphane','liman','teras','yelken',
   'kare-1','kare-2','kare-3','kare-4','kare-5','kare-6'])
@@ -17,7 +18,6 @@ const dates = {
 }
 const basic = {name:text(90), place:text(150), ...dates}
 const createSchema = z.strictObject({...basic, source:text(64).optional()})
-const brandAccent = '#ffd05b'
 const phase = z.enum(['application','camp','jam','results'])
 
 // Explicit allow list shared by the public response and the editing form.
@@ -27,7 +27,8 @@ const visual = z.object({
   contact:z.union([z.literal(''),z.email().max(180)]),
   rules:z.string().trim().max(6000),
   faq:z.array(z.strictObject({question:text(180),answer:text(1500)})).max(25),
-  color:z.literal(brandAccent).default(brandAccent),
+  color:z.string().toLowerCase().refine(validAccent,'Lacivert yazılar için daha açık bir vurgu rengi seçin.').default(brandAccent),
+  customColor:z.boolean().default(false),
   font:z.enum(['sans','serif','display']),
   logo:z.enum(['boat','waves','gamepad-2','sailboat','compass']),
   cover:scene, background:scene, layout:z.enum(['map','compact']), countdown:z.boolean(),
@@ -38,7 +39,8 @@ const visual = z.object({
 type Config = z.infer<typeof visual>
 const updateSchema = z.strictObject({
   ...basic, phase, state:z.enum(['draft','published','archived']),
-  config:visual.strict(), revision:text(64)
+  config:visual.strict().refine(c=>c.customColor || c.color===brandAccent,
+    'Etkinlik rengi için özel renk seçimini etkinleştirin.'), revision:text(64)
 })
 
 const dayMs = 86_400_000
@@ -52,13 +54,18 @@ function defaults(start:string,end:string):Config {
   return {
     description:'Oyun programlama ve tasarım atölyelerinin ardından takımınla bir oyun geliştir.',
     rules:'Başvuru bireyseldir. Takımınla geliştirdiğin oyunda yalnızca kullanma hakkınız olan içeriklere yer verin.',
-    contact:'', faq:[], color:brandAccent, font:'display', logo:'boat', cover:'ada', background:'aksam', layout:'map',
+    contact:'', faq:[], color:brandAccent, customColor:false, font:'display', logo:'boat', cover:'ada', background:'aksam', layout:'map',
     countdown:true, quotaProgrammer:16, quotaDesigner:8, replyHours:72, ...defaultJam(start,end)
   }
 }
 export function publicConfig(row:EventRow):Config {
-  // Ignore legacy accents without changing the saved configuration of archived events.
-  return visual.parse({...defaults(row.start,row.end), ...JSON.parse(row.config), color:brandAccent})
+  const stored = JSON.parse(row.config)
+  // Old example camps had automatic winter / summer colours. Other archived
+  // choices predate the opt-in flag and must survive without writing to them.
+  const oldExample = (row.id==='kis' && stored.color==='#a9e3ea') || (row.id==='2026' && stored.color==='#ffc79b')
+  const oldArchive = row.state==='archived' && stored.customColor===undefined && !oldExample
+  const customColor = (stored.customColor===true || oldArchive) && validAccent(stored.color) && stored.color!==brandAccent
+  return visual.parse({...defaults(row.start,row.end), ...stored, customColor, color:customColor ? stored.color : brandAccent})
 }
 
 function editable(row:EventRow) {
@@ -83,15 +90,20 @@ export function seedStarter() {
 
 export function seed() {
   const now = Date.now()
-  insert(main,{
+  // A fresh assessment installation must still demonstrate the workflows
+  // if the sample semester has already ended. A restart never moves a deadline.
+  const days=evaluation ? z.coerce.number().int().min(1).max(120).parse(process.env.EVALUATION_DAYS||30) : 1
+  const openCamp=evaluation ? {...main, deadline:trDay(now+days*dayMs),
+    start:trDay(now+(days+15)*dayMs),end:trDay(now+(days+21)*dayMs)} : main
+  insert(openCamp,{
     description:'Balıkesir Üniversitesi öğrencilerine açık beş günlük atölye ve 48 saatlik oyun maratonu.',
     contact:'kamp@example.test'
   })
-  insert({...main,id:'kis',name:'Kış Jam’i',phase:'jam',start:trDay(now-5*dayMs),end:trDay(now+dayMs),
+  insert({...main,id:'kis',name:'Kış Jam’i',phase:'jam',start:trDay(now-5*dayMs),end:trDay(now+days*dayMs),
     deadline:trDay(now-15*dayMs)}, {
     description:'Kış atölyeleri tamamlandı. Takımlar ilk oyunlarını jüriye sunmak için çalışıyor.',
     cover:'gece', background:'teras', logo:'compass', layout:'compact',
-    jamStart:now-dayMs,jamEnd:now+dayMs
+    jamStart:now-dayMs,jamEnd:now+days*dayMs
   })
   insert({...main,id:'2026',start:'2026-05-11',end:'2026-05-17',deadline:'2026-04-25',phase:'results',state:'archived'}, {
     description:'Cuma akşamı amfide iki kelime duyuldu. “Yönünü Bul.” Kırk sekiz saat sonra bir tekne, bir deniz feneri ve bir uçurtma aynı perdede buluştu.',
@@ -144,7 +156,9 @@ function copyRules(source:string,id:string) {
     'INSERT INTO learning_settings(event_id,threshold,late_credit,qr_seconds) SELECT ?,threshold,late_credit,qr_seconds FROM learning_settings WHERE event_id=?',
     `INSERT INTO game_policies(event_id,config) SELECT ?,json_remove(config,'$.resultsAt') FROM game_policies WHERE event_id=?`,
     'INSERT INTO mail_templates(event_id,category,subject,body) SELECT ?,category,subject,body FROM mail_templates WHERE event_id=?',
-    'INSERT INTO certificate_settings(event_id,minimum,automatic,templates) SELECT ?,minimum,automatic,templates FROM certificate_settings WHERE event_id=?'
+    `INSERT INTO certificate_settings(event_id,minimum,automatic,templates,instructor_minimum,assistant_minimum,jury_minimum)
+      SELECT ?,minimum,automatic,templates,instructor_minimum,assistant_minimum,jury_minimum
+      FROM certificate_settings WHERE event_id=?`
   ]
   for (const sql of statements) run(sql,id,source)
   copyJamRules(source,id)

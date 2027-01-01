@@ -8,7 +8,7 @@ const tracks = [
 const stages = ['Bilgilerin', 'Alan seçimi', 'Onay']
 const states = {
   sent: ['İncelemede', 'Başvurun alındı', 'Ekip transkriptini ve başvuru bilgilerini değerlendirecek. Sonucunu burada görebilirsin.', 'mail-check'],
-  invited: ['Asil liste', 'Kampa davetlisin', 'Yerini ayırmak için aşağıdaki tarihe kadar davetini yanıtla. Süre dolduğunda yerin yedek listedeki bir adaya açılacak.', 'ticket-check'],
+  invited: ['Asil liste', 'Kampa davetlisin', 'Daveti kabul ettiğinde katılımcı hesabın etkinleşecek. Yanıt süren dolarsa yerin yedek listedeki bir adaya açılacak.', 'ticket-check'],
   accepted: ['Kesin kayıt', 'Katılımın onaylandı', 'Panelinden atölyelerine, yoklamaya ve takımına ulaşabilirsin.', 'badge-check'],
   waitlist: ['Yedek liste', 'Yedek listedesin', 'Alanında yer açıldığında sıradaki adaya davet gönderilecek. E-postanı ve bildirimlerini kontrol et.', 'hourglass'],
   declined: ['Katılmayacağım', 'Yanıtın kaydedildi', 'Bu kampın davetini geri çevirdin. Diğer etkinlikleri takvimden takip edebilirsin.', 'mail-minus'],
@@ -25,18 +25,44 @@ const button = (action, label, style = 'arrow') =>
 const actionLink = (path, label) => `<a href="#/${path}" class="btn sun">${label} ${icon('arrow-right', 19)}</a>`
 const heading = (title, description) => banner({eyebrow:esc(session.event.name) + ' · ' + campInfo().range, title, description})
 const fileLink = id => `<a class="arrow" href="${esc(download(id))}" download>${icon('download',16)} Transkripti indir</a>`
+const mandatory = key => mine.rules.requiredFields.includes(key)
+const required = key => mandatory(key) ? ' required' : ''
+const mark = key => mandatory(key) ? ' (zorunlu)' : ''
 
-let mine, requestId = 0
-export async function load() {
+let mine, requestId = 0, invitation
+export async function load(route, parts) {
   const request = ++requestId
+  const activation = route === 'durum' && parts[1] === 'davet'
+  if (!activation) invitation = undefined
+  if (activation && parts.length > 2) {
+    // Keep the secret only in this tab's memory through the login step.
+    history.replaceState(history.state,'','#/durum/davet')
+    invitation = parts.length === 3 && /^[\w-]{43}$/.test(parts[2]) ? parts[2] : undefined
+  }
+  if (activation) {
+    if (!invitation) {mine={invalid:true};return}
+    if (!session.user) {mine={login:true};return}
+    try { await api('/admission/invitation',{token:invitation}) }
+    catch (error) {
+      if (request !== requestId) return
+      if (![403,409,410].includes(error.status)) throw error
+      invitation=undefined
+      mine={invalid:true}
+      return
+    }
+  }
   const result = await api('/admission/mine')
   if (request !== requestId) return
   mine = result
   // A saved draft can predate an organizer's changes to the form.
   if (mine.draft) {
     const data = initialData()
-    if (!departments(data.faculty).includes(data.department) || !data.transcript) mine.draft.step = 0
-    else if (mine.draft.step === 2 && mine.rules.fields.some((f,i) => f.required && !data.extras[i])) mine.draft.step = 1
+    if (!departments(data.faculty).includes(data.department) || !data.transcript || data.name.trim().length<3 ||
+      !/^\d{6,15}$/.test(data.student_no) || !/^\+?\d{10,15}$/.test(data.phone) || !/^[0-6]$/.test(data.year) ||
+      !/^[0-4](\.\d{1,2})?$/.test(data.gpa) || Number(data.gpa)>4) mine.draft.step = 0
+    else if (mine.draft.step === 2 && (!tracks.some(([key])=>key===data.track) ||
+      mine.rules.requiredFields.some(key => !data[key].trim()) ||
+      mine.rules.fields.some((f,i) => f.required && !data.extras[i].trim()))) mine.draft.step = 1
   }
 }
 
@@ -113,17 +139,18 @@ function track(data) {
     </fieldset>
     ${mine.rules.fields.map(({label, required}, index) =>
       field(label + (required ? ' (zorunlu)' : ' (isteğe bağlı)'), 'extra-' + index, data.extras[index], 'maxlength="1000"' + (required ? ' required' : ''))).join('')}
-    <div><h3>Deneyimin ve ilgi alanların</h3><p class="fine muted">Bu bölümdeki tüm alanlar isteğe bağlı.</p></div>
+    <div><h3>Deneyimin ve ilgi alanların</h3><p class="fine muted">${mine.rules.requiredFields.length
+      ? 'Zorunlu olarak işaretlenmeyen alanları boş bırakabilirsin.' : 'Bu bölümdeki tüm alanlar isteğe bağlı.'}</p></div>
     <div class="ap-fields">
-      ${field('GitHub profili', 'github', data.github, 'placeholder="https://github.com/kullanici" type="url" maxlength="100"')}
-      ${field('Portfolyo bağlantısı', 'portfolio', data.portfolio, 'placeholder="https://" type="url" maxlength="500"')}
+      ${field('GitHub profili'+mark('github'), 'github', data.github, 'placeholder="https://github.com/kullanici" type="url" maxlength="100"'+required('github'))}
+      ${field('Portfolyo bağlantısı'+mark('portfolio'), 'portfolio', data.portfolio, 'placeholder="https://" type="url" maxlength="500"'+required('portfolio'))}
     </div>
-    ${field('Bildiğin teknolojiler ve araçlar', 'tools', data.tools, 'placeholder="Godot, Aseprite, C#…" maxlength="1500"')}
-    <label class="field">Önceki oyun geliştirme deneyimin
-      <textarea name="experience" rows="3" maxlength="1500">${esc(data.experience)}</textarea>
+    ${field('Bildiğin teknolojiler ve araçlar'+mark('tools'), 'tools', data.tools, 'placeholder="Godot, Aseprite, C#…" maxlength="1500"'+required('tools'))}
+    <label class="field">Önceki oyun geliştirme deneyimin${mark('experience')}
+      <textarea name="experience" rows="3" maxlength="1500"${required('experience')}>${esc(data.experience)}</textarea>
     </label>
-    <label class="field ap-motivation">Kampa neden katılmak istiyorsun?
-      <textarea name="motivation" rows="4" maxlength="1500" placeholder="Bu hafta ne denemek istersin?">${esc(data.motivation)}</textarea>
+    <label class="field ap-motivation">Kampa neden katılmak istiyorsun?${mark('motivation')}
+      <textarea name="motivation" rows="4" maxlength="1500" placeholder="Bu hafta ne denemek istersin?"${required('motivation')}>${esc(data.motivation)}</textarea>
       <small class="muted ap-counter">${data.motivation.length} / 1500</small>
     </label>`
 }
@@ -192,7 +219,7 @@ function application() {
 }
 
 function notice(title, description, actions, applying = false, details = '') {
-  return `${heading(applying ? 'Kampa başvur' : 'Başvuru durumum')}
+  return `${heading(applying ? 'Kampa başvur' : mine.login || mine.invalid ? 'Kamp daveti' : 'Başvuru durumum')}
     <section class="wrap section ap-page ap-layout">
       <div class="paper ap-result">
         ${applying ? '<img class="ap-harbor" src="assets/iskele.webp" alt="" width="1800" height="667">' : ''}
@@ -204,12 +231,12 @@ function notice(title, description, actions, applying = false, details = '') {
 }
 
 function status(app) {
-  const expired = app.status === 'invited' && (app.expires_at <= Date.now() || session.event.state === 'archived')
+  const expired = app.status === 'invited' && (app.expires_at <= Date.now() || session.event.state !== 'published' || session.event.phase === 'results')
   const [label, title, copy, glyph] = expired ? states.expired : states[app.status]
   const invited = app.status === 'invited' && !expired
   const accepted = app.status === 'accepted'
   const canEdit = app.status === 'sent' && mine.open && mine.eligible
-  return `${heading('Başvuru durumum')}
+  return `${heading(invitation ? 'Kamp daveti' : 'Başvuru durumum')}
     <div class="wrap section ap-page ap-layout">
       <div class="paper ap-result">
         <div class="between">
@@ -234,6 +261,12 @@ function status(app) {
 }
 
 export function render(route, parts) {
+  if (mine.login) return notice('Hesabınla devam et',
+    '<p class="lead">Başvurunu yaptığın hesapla giriş yap. Davetini inceleyip katılımını onaylayabilir veya reddedebilirsin.</p>',
+    actionLink('giris/davet','Giriş yap'))
+  if (mine.invalid) return notice('Davet bağlantısı kullanılamıyor',
+    '<p class="lead">Bağlantı kullanılmış, süresi dolmuş veya farklı bir hesaba ait olabilir. Başvuru hesabındaki güncel durumu kontrol et.</p>',
+    actionLink('durum','Başvuru durumuma git'))
   const { application: app, draft, open, eligible } = mine
   if (app) return app.status === 'sent' && eligible && open && route === 'basvuru' && parts[1] === 'duzenle' ? application() : status(app)
   if (session.user?.roles?.includes('katilimci')) return notice('Kampa kaydın var',
@@ -287,6 +320,7 @@ function showError(el, message) {
 }
 
 function mountStatus(page) {
+  const token=invitation
   page.onclick = e => {
     const action = e.target.closest('[data-ap]')?.dataset.ap
     if (action === 'details') dialog('Başvuru bilgilerin', summary(mine.application))
@@ -295,7 +329,13 @@ function mountStatus(page) {
       confirmAction(accept ? 'Katılımını kesinleştir' : 'Daveti geri çevir',
         accept ? `${campInfo().range} tarihlerinde kampa katılımını onaylıyor musun?` : 'Yerin yedek listedeki bir adaya açılacak. Bu kampın davetinden vazgeçmek istiyor musun?',
         accept ? 'Katılımımı onayla' : 'Daveti geri çevir',
-        () => api('/admission/reply', {accept}))
+        async () => {
+          await api('/admission/reply', {accept,token})
+          if (token && page.isConnected) {
+            invitation=undefined
+            history.replaceState(history.state,'','#/durum')
+          }
+        })
     }
   }
 }
@@ -410,6 +450,6 @@ export function mount(root) {
     }
     if (!form.reportValidity()) return
     if (step < 2) return draw(step + 1)
-    send(mine.application ? 'update' : 'apply', {...data, year:Number(data.year), gpa:Number(data.gpa)})
+    send(mine.application ? 'update' : 'apply', {...data, revision:mine.application?.revision, year:Number(data.year), gpa:Number(data.gpa)})
   }
 }

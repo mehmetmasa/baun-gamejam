@@ -30,7 +30,11 @@ test('Atölye planlama, materyal, QR ve telefondan yoklama',async t=>{
   async function inspect(page:Page,name:string) {
     await page.evaluate(()=>document.fonts.ready)
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),name+' yatay taşma')
-    if(process.env.EVIDENCE_DIR) await page.screenshot({path:process.env.EVIDENCE_DIR+'/'+name+'.png',fullPage:true})
+    if(process.env.EVIDENCE_DIR){
+      await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}))
+      await page.locator('#toast.show').waitFor({state:'detached'})
+      await page.screenshot({path:process.env.EVIDENCE_DIR+'/'+name+'.png',fullPage:true,animations:'disabled'})
+    }
   }
   const guest=await open(0,'program',375)
   await guest.locator('.sc-days button').first().press('ArrowRight')
@@ -50,6 +54,24 @@ test('Atölye planlama, materyal, QR ve telefondan yoklama',async t=>{
   })
   await form.locator('button').click()
   await teacher.getByText('Kıyı notları').waitFor()
+  await form.locator('[name=kind]').selectOption('link')
+  assert.equal(await form.locator('[name=file]').isVisible(),false)
+  await form.locator('[name=kind]').selectOption('source')
+  const source='  if (x < 0) {\n    x = 0\n  }\n  // <b>Merhaba</b>'
+  await form.locator('[name=title]').fill('Kamera sınırı')
+  await form.locator('[name=body]').fill(source)
+  await inspect(teacher,'materyal-kod')
+  await form.locator('button').click()
+  await teacher.getByText('Kamera sınırı').waitFor()
+  await teacher.setViewportSize({width:320,height:820})
+  await teacher.locator('#siteheader [data-theme]').click()
+  const aligned=await form.locator('select,input:not([type=file]),textarea,button,.lr-upload').evaluateAll(els=>
+    els.map(e=>{const {left,width}=e.getBoundingClientRect();return [left,width]}))
+  assert.equal(aligned.length,6)
+  for(const dimensions of aligned)assert.deepEqual(dimensions,aligned[0],'Mobil materyal formunun yatay hizası')
+  await inspect(teacher,'materyal-koyu-mobil')
+  await teacher.setViewportSize({width:1280,height:880})
+  await teacher.locator('#siteheader [data-theme]').click()
   await teacher.locator('[data-view=roll]').click()
   await teacher.locator('[data-qr=open]').click()
   const code=await teacher.locator('.lr-code strong').innerText()
@@ -70,6 +92,9 @@ test('Atölye planlama, materyal, QR ve telefondan yoklama',async t=>{
   assert(link)
   const file=await student.request.get(link)
   assert.equal(await file.text(),'Sahne alıştırması')
+  assert.equal(await student.locator('.lr-source code').textContent(),source)
+  assert.equal(await student.locator('.lr-source code b').count(),0)
+  await inspect(student,'materyal-okuma-mobil')
   await student.locator('[data-view=questions]').click()
   await student.locator('[name=body]').fill('İlk sahne nasıl çizilir?')
   await student.locator('[data-action=question] button').click()

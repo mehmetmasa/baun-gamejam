@@ -1,4 +1,4 @@
-import {randomInt} from 'node:crypto'
+import {randomInt,randomUUID} from 'node:crypto'
 import type {Request, Router} from 'express'
 import {z} from 'zod'
 import {all, audit, check, db, event, notify, one, requireRole, run, settings, tx} from './base.ts'
@@ -12,11 +12,16 @@ const text = (limit:number) => z.string().trim().min(1).max(limit)
 const reason = text(300).min(3)
 const quantity = z.number().int().min(0).max(6)
 const slots = z.number().int().min(0).max(20)
+const prompt = z.strictObject({
+  id:z.uuid(), label:text(48), kind:z.enum(['text','sentence','color']), count:id.max(6)
+})
+const prompts = z.array(prompt).max(6)
 const rulesSchema = z.object({
   theme:text(150), teamCount:id.max(100), programmers:slots, designers:slots,
-  concepts:quantity, colors:quantity, sentences:quantity, ideaDeadline:id.max(8_640_000_000_000_000)
+  concepts:quantity, colors:quantity, sentences:quantity, ideaDeadline:id.max(8_640_000_000_000_000),
+  prompts:z.array(prompt.partial({id:true})).max(6).optional()
 }).strict()
-type Rules = z.infer<typeof rulesSchema>
+type Rules = Omit<z.infer<typeof rulesSchema>,'prompts'> & {prompts:z.infer<typeof prompts>}
 type Team = { id:number, event_id:string, name:string, logo:string, repo:string, bio:string }
 type Participant = {id:number, name:string, track:'designer'|'programmer', teamId:number|null, payload:string|null}
 const manager = (req:Request) => requireRole(req,'organizator')
@@ -37,18 +42,19 @@ export function jamDates(req:Request) {
 
 // The secret is kept out of the config sent with every session and event list.
 function rules(req:Request):Rules {
-  const row = one<Rules>('SELECT * FROM jam_settings WHERE event_id=?',req.eventId)
+  const row = one<Omit<Rules,'prompts'> & {prompts:string}>('SELECT * FROM jam_settings WHERE event_id=?',req.eventId)
   return {
     theme:row?.theme ?? '', teamCount:row?.teamCount ?? 8, programmers:row?.programmers ?? 2,
     designers:row?.designers ?? 1, concepts:row?.concepts ?? 2, colors:row?.colors ?? 2,
-    sentences:row?.sentences ?? 1, ideaDeadline:row?.ideaDeadline ?? jamDates(req).start
+    sentences:row?.sentences ?? 1, ideaDeadline:row?.ideaDeadline ?? jamDates(req).start,
+    prompts:row ? prompts.parse(JSON.parse(row.prompts)) : []
   }
 }
 
 export function copyJamRules(source:string,destination:string) {
   // A new event has its own theme and deadline, even when the team rules are reused.
-  run(`INSERT INTO jam_settings(event_id,teamCount,programmers,designers,concepts,colors,sentences)
-    SELECT ?,teamCount,programmers,designers,concepts,colors,sentences FROM jam_settings WHERE event_id=?`,
+  run(`INSERT INTO jam_settings(event_id,teamCount,programmers,designers,concepts,colors,sentences,prompts)
+    SELECT ?,teamCount,programmers,designers,concepts,colors,sentences,prompts FROM jam_settings WHERE event_id=?`,
     destination,source)
 }
 
@@ -67,11 +73,49 @@ function currentTeam(req:Request):Team {
   return team
 }
 
-const cardSchema = (r:Rules) => z.object({
-  concepts:z.array(text(40)).length(r.concepts),
-  colors:z.array(z.string().regex(/^#[0-9a-f]{6}$/i)).length(r.colors),
-  sentences:z.array(text(200)).length(r.sentences)
-}).strict()
+const answerTypes = {text:text(40), sentence:text(200), color:z.string().regex(/^#[0-9a-f]{6}$/i)}
+function cardSchema(r:Rules) {
+  const fields = Object.fromEntries(r.prompts.map(p=>[p.id,z.array(answerTypes[p.kind]).length(p.count)]))
+  return z.strictObject({
+    concepts:z.array(answerTypes.text).length(r.concepts),
+    colors:z.array(answerTypes.color).length(r.colors),
+    sentences:z.array(answerTypes.sentence).length(r.sentences),
+    answers:r.prompts.length ? z.strictObject(fields) : z.never().optional()
+  })
+}
+
+// Project only still-requested answers. A changed form must not silently
+// attribute a previous answer to a new question, or discard the owner's draft.
+function savedCard(payload:string|null,r:Rules,schema:ReturnType<typeof cardSchema>) {
+  if(!payload) return {card:null}
+  const saved=JSON.parse(payload)
+  const current={
+    concepts:saved.concepts.slice(0,r.concepts),
+    colors:saved.colors.slice(0,r.colors),
+    sentences:saved.sentences.slice(0,r.sentences),
+    ...(r.prompts.length && {answers:Object.fromEntries(r.prompts.map(p=>[p.id,saved.answers?.[p.id]?.slice(0,p.count) ?? []]))})
+  }
+  const parsed=schema.safeParse(current)
+  return parsed.success ? {card:parsed.data} : {card:null,draft:current}
+}
+
+function updatePrompts(r:z.infer<typeof rulesSchema>,previous:Rules) {
+  if(!r.prompts) return previous.prompts
+  const ids=new Set<string>()
+  const labels=new Set(['kavram','renk','cümle'])
+  return r.prompts.map(field=>{
+    const label=field.label.normalize('NFC').replace(/\s+/gu,' ')
+    const key=label.toLocaleLowerCase('tr-TR')
+    check(!labels.has(key),400,'Fikir kartındaki her alanın adı farklı olmalı.')
+    labels.add(key)
+    const old=previous.prompts.find(p=>p.id===field.id)
+    if(field.id) {
+      check(old && !ids.has(field.id),409,'Fikir alanları değişti. Sayfayı yenile.')
+      ids.add(field.id)
+    }
+    return {...field,label,id:old && old.kind===field.kind && old.label===label ? old.id : randomUUID()}
+  })
+}
 
 function roster(eventId:string) {
   return all<Participant>(`SELECT u.id,u.name,a.track,tm.team_id AS teamId,c.payload
@@ -123,36 +167,64 @@ function addMember(eventId:string,teamId:number,person:Participant) {
   run('INSERT INTO team_members(event_id,team_id,user_id,track) VALUES (?,?,?,?)',eventId,teamId,person.id,person.track)
 }
 
+function checkReviewed(eventId:string,teamId:number,userId:number) {
+  check(!one(`SELECT 1 FROM submissions s JOIN game_reviews g ON g.submission_id=s.id AND g.event_id=s.event_id
+    WHERE s.event_id=? AND s.team_id=? AND g.judge_id=? AND g.final=1`,eventId,teamId,userId),
+    409,'Jüri üyesi, puanını onayladığı oyunun takımına katılamaz.')
+}
+
+function historyPage(eventId:string,before=Number.MAX_SAFE_INTEGER) {
+  const rows=all(`SELECT h.id,u.name AS actor,h.reason,h.created_at,h.roster FROM team_history h
+    JOIN users u ON u.id=h.actor_id WHERE h.event_id=? AND h.id<? ORDER BY h.id DESC LIMIT 51`,eventId,before)
+  return {
+    history:rows.slice(0,50).map(h=>({...h,roster:JSON.parse(h.roster)})),
+    historyBefore:rows.length>50 ? rows[49].id : null
+  }
+}
+
 function adminRoutes(router:Router) {
+  router.get('/teams/history',(req,res)=>{
+    manager(req)
+    res.json(historyPage(req.eventId,z.coerce.number().int().positive().parse(req.query.before)))
+  })
   router.get('/teams/admin',(req,res)=>{
     manager(req)
     const config=rules(req), schema=cardSchema(config)
     const participants=roster(req.eventId).map(({payload,...person})=>({
-      ...person,complete:!!payload && schema.safeParse(JSON.parse(payload)).success
+      ...person,complete:!!savedCard(payload,config,schema).card
     }))
     const teams=all(`SELECT t.id,t.name,
       (SELECT COUNT(*) FROM tasks WHERE team_id=t.id) AS tasks,
       (SELECT COUNT(*) FROM tasks WHERE team_id=t.id AND done=1) AS done,
       (SELECT COUNT(*) FROM devlog WHERE team_id=t.id) AS notes,
       (SELECT COUNT(*) FROM submissions WHERE team_id=t.id) AS submissions,
+      (SELECT version FROM submissions WHERE team_id=t.id AND final=1) AS finalVersion,
       (SELECT COUNT(*) FROM team_support WHERE team_id=t.id AND reply IS NULL) AS open
       FROM teams t WHERE t.event_id=? AND t.active=1 ORDER BY t.id`,req.eventId)
-    const history=all(`SELECT u.name AS actor,h.reason,h.created_at,h.roster FROM team_history h
-      JOIN users u ON u.id=h.actor_id WHERE h.event_id=? ORDER BY h.id DESC LIMIT 50`,req.eventId)
-      .map(h=>({...h,roster:JSON.parse(h.roster)}))
-    res.json({...jamDates(req),settings:config,participants,teams,history})
+    const historyCount=one('SELECT COUNT(*) AS n FROM team_history WHERE event_id=?',req.eventId)!.n
+    const extensions=all(`SELECT u.name AS actor,x.previous,x.deadline,x.reason,x.created_at
+      FROM jam_extensions x JOIN users u ON u.id=x.actor_id WHERE x.event_id=? ORDER BY x.id DESC`,req.eventId)
+    res.json({...jamDates(req),now:Date.now(),settings:config,participants,teams,...historyPage(req.eventId),historyCount,extensions})
   })
   router.post('/teams/settings',(req,res)=>{
     manager(req)
     const r=rulesSchema.parse(req.body)
     check(r.programmers+r.designers>0 && r.programmers+r.designers<=20,400,'Takımlar 1 ile 20 kişiden oluşmalı.')
-    check(r.concepts+r.colors+r.sentences>0,400,'En az bir fikir alanı seç.')
     tx(()=>{
-      run(`INSERT INTO jam_settings(event_id,theme,teamCount,programmers,designers,concepts,colors,sentences,ideaDeadline)
-        VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET theme=excluded.theme,teamCount=excluded.teamCount,
+      const previous=rules(req)
+      const fields=updatePrompts(r,previous)
+      check(r.concepts+r.colors+r.sentences+fields.length>0,400,'En az bir fikir alanı seç.')
+      const changed=r.concepts!==previous.concepts || r.colors!==previous.colors ||
+        r.sentences!==previous.sentences || JSON.stringify(fields)!==JSON.stringify(previous.prompts)
+      if(changed && r.ideaDeadline<=Date.now()) {
+        check(!one('SELECT 1 FROM idea_cards WHERE event_id=? LIMIT 1',req.eventId),
+          409,'Kayıtlı kartlar var. Alanları değiştirmek için önce düzenleme süresini uzat.')
+      }
+      run(`INSERT INTO jam_settings(event_id,theme,teamCount,programmers,designers,concepts,colors,sentences,ideaDeadline,prompts)
+        VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET theme=excluded.theme,teamCount=excluded.teamCount,
         programmers=excluded.programmers,designers=excluded.designers,concepts=excluded.concepts,
-        colors=excluded.colors,sentences=excluded.sentences,ideaDeadline=excluded.ideaDeadline`,
-        req.eventId,r.theme,r.teamCount,r.programmers,r.designers,r.concepts,r.colors,r.sentences,r.ideaDeadline)
+        colors=excluded.colors,sentences=excluded.sentences,ideaDeadline=excluded.ideaDeadline,prompts=excluded.prompts`,
+        req.eventId,r.theme,r.teamCount,r.programmers,r.designers,r.concepts,r.colors,r.sentences,r.ideaDeadline,JSON.stringify(fields))
       audit(req,'jam.settings')
     })
     res.json({ok:true})
@@ -224,12 +296,16 @@ function adminRoutes(router:Router) {
       const people=roster(req.eventId)
       const member=people.find(p=>p.id===userId)
       check(member && member.teamId!==teamId,400,'Katılımcı veya hedef takım geçersiz.')
-      if(teamId) check(one('SELECT 1 FROM teams WHERE id=? AND event_id=? AND active=1',teamId,req.eventId),
-        404,'Takım bulunamadı.')
+      if(teamId) {
+        check(one('SELECT 1 FROM teams WHERE id=? AND event_id=? AND active=1',teamId,req.eventId),
+          404,'Takım bulunamadı.')
+        checkReviewed(req.eventId,teamId,member.id)
+      }
       if(swapId) {
         const other=people.find(p=>p.id===swapId)
         check(other && other.teamId===teamId && other.track===member.track && teamId && member.teamId,
           400,'Farklı takımlardaki aynı alan üyelerini seç.')
+        checkReviewed(req.eventId,member.teamId,other.id)
         run('DELETE FROM team_members WHERE event_id=? AND user_id=?',req.eventId,other.id)
         addMember(req.eventId,member.teamId,other)
       } else if(teamId) {
@@ -266,10 +342,13 @@ function workRoutes(router:Router) {
         LEFT JOIN idea_cards c ON c.user_id=u.id AND c.event_id=?
         WHERE u.id=? OR u.id IN (SELECT user_id FROM team_members WHERE event_id=? AND team_id=?)
         ORDER BY u.id<>?,u.name`,req.eventId,req.user.id,req.eventId,team?.id??null,req.user.id)
-      .map(({payload,...user})=>({...user,card:payload?schema.safeParse(JSON.parse(payload)).data??null:null}))
+      .map(({payload,...user})=>{
+        const {card,draft}=savedCard(payload,r,schema)
+        return {...user,card,...(user.id===req.user!.id && draft ? {draft} : {})}
+      })
     res.json({
       start,end,now,theme:now>=start && r.theme?r.theme:null,team:team?.name??null,people,
-      concepts:r.concepts, colors:r.colors, sentences:r.sentences, ideaDeadline:r.ideaDeadline,
+      concepts:r.concepts, colors:r.colors, sentences:r.sentences, prompts:r.prompts, ideaDeadline:r.ideaDeadline,
       programmers:r.programmers, designers:r.designers
     })
   })
@@ -296,7 +375,7 @@ function workRoutes(router:Router) {
     const tasks=all('SELECT id,title,member,done FROM tasks WHERE team_id=? ORDER BY done,id DESC',team.id)
     const log=all(`SELECT l.id,l.text,l.created_at,u.name,u.avatar FROM devlog l JOIN users u ON l.author=u.id
       WHERE l.team_id=? ORDER BY l.id DESC`,team.id)
-    const submission=one('SELECT title,version,final FROM submissions WHERE event_id=? AND team_id=? ORDER BY version DESC LIMIT 1',
+    const submission=one('SELECT title,version,final FROM submissions WHERE event_id=? AND team_id=? ORDER BY final DESC,version DESC LIMIT 1',
       req.eventId,team.id)
     res.json({team,members,tasks,log,requests:supportList(req.eventId,team.id),
       equipment:getTeamEquipment(req.eventId,team.id),submission:submission??null,...jamDates(req)})
@@ -374,11 +453,6 @@ function workRoutes(router:Router) {
 
 export function install(router:Router) {
   db.exec(`
-    CREATE TABLE IF NOT EXISTS jam_settings(
-      event_id TEXT PRIMARY KEY REFERENCES events(id),theme TEXT NOT NULL DEFAULT '',
-      teamCount INTEGER NOT NULL CHECK(teamCount>0),programmers INTEGER NOT NULL,designers INTEGER NOT NULL,
-      concepts INTEGER NOT NULL,colors INTEGER NOT NULL,sentences INTEGER NOT NULL,ideaDeadline INTEGER,
-      CHECK(programmers+designers BETWEEN 1 AND 20),CHECK(concepts+colors+sentences>0));
     CREATE TABLE IF NOT EXISTS jam_extensions(
       id INTEGER PRIMARY KEY,event_id TEXT NOT NULL REFERENCES events(id),actor_id INTEGER NOT NULL REFERENCES users(id),
       previous INTEGER NOT NULL,deadline INTEGER NOT NULL,reason TEXT NOT NULL,created_at INTEGER NOT NULL,CHECK(previous<deadline));

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { as } from './helper.ts'
 import { one, run } from '../server/base.ts'
+import { publicConfig } from '../server/events.ts'
 
 const future = {
   name:'Yaz kampı',place:'Çağış Kampüsü',start:'2098-06-08',end:'2098-06-15',deadline:'2098-05-21'
@@ -46,7 +47,7 @@ test('20 · Yeni etkinlikteki görsel değişiklikler kaynak arşivin temasını
   run("UPDATE events SET config=json_set(config,'$.color','#bbddff') WHERE id=?",id)
   const {agent,fields}=await read(id)
   assert.equal(fields.config.color,'#ffd05b')
-  const config={...fields.config,logo:'waves',font:'sans',background:'amfi',cover:'atolye',
+  const config={...fields.config,color:'#bbddff',customColor:true,logo:'waves',font:'sans',background:'amfi',cover:'atolye',
     faq:[{question:'Hangi tarihlerde?',answer:'8–15 Haziran'}]}
   await agent.post('/api/events/settings').send({...fields,state:'published',config}).expect(200)
   const visitor=await as(0)
@@ -75,15 +76,35 @@ test('Etkinlik yetkisi güncel sürüme göre uygulanır. Eski form yeni veriler
   assert.equal(one('SELECT name FROM events WHERE id=?',id)!.name,'Organizatörün kampı')
 })
 
-test('Geçersiz tarihler, izinsiz alanlar, farklı vurgu renkleri ve dolu kontenjan engellenir.',async ()=>{
+test('Geçersiz tarihler, izinsiz alanlar, düşük kontrastlı veya izinsiz renkler ve dolu kontenjan engellenir.',async ()=>{
   const {agent,fields}=await read('2027')
   await agent.post('/api/events').send({...future,deadline:'2099-01-01'}).expect(422)
   await agent.post('/api/events/settings').send({...fields,end:'2027-01-01'}).expect(422)
-  for(const patch of [{jamStart:fields.config.jamEnd},{color:'#0a0300'},{color:'#bbddff'},{cover:'../private'},{theme:'sızma'}]){
+  for(const patch of [{jamStart:fields.config.jamEnd},{color:'#0a0300',customColor:true},{color:'#bbddff'},
+      {color:'url(a)',customColor:true},{color:'#fff',customColor:true},{cover:'../private'},{theme:'sızma'}]){
     await agent.post('/api/events/settings').send({...fields,config:{...fields.config,...patch}}).expect(422)
   }
   await agent.post('/api/events/settings').send({...fields,config:{...fields.config,quotaProgrammer:0}}).expect(409)
   assert.equal((await read('2027')).fields.revision,fields.revision)
+})
+
+test('Eski örnekler ortak sarıyla açılır. Arşivdeki özel renk korunur ve iki temada da okunabilir.',()=>{
+  const row=one("SELECT * FROM events WHERE id='2026'")!
+  const legacy=(id:string,color:string,customColor?:boolean)=>publicConfig({...row,id,config:JSON.stringify({color,customColor})})
+  assert.equal(legacy('kis','#a9e3ea').color,'#ffd05b')
+  assert.equal(legacy('2026','#ffc79b').color,'#ffd05b')
+  assert.equal(legacy('özel','#ffc79b').color,'#ffc79b')
+  assert.equal(legacy('2026','#ffc79b',true).color,'#ffc79b')
+  assert.equal(legacy('özel','#000000').color,'#ffd05b')
+  const luminance=(rgb:string)=>[.2126,.7152,.0722].reduce((sum,weight,i)=>{
+    const channel=parseInt(rgb.slice(1+i*2,3+i*2),16)/255
+    return sum+weight*(channel<=.04045?channel/12.92:((channel+.055)/1.055)**2.4)
+  },0)
+  for (const hex of ['#adadad','#aeaeae','#ffa2a2','#ffd05b','#a9e3ea','#fcfeff']) {
+    const {color}=legacy('özel',hex,true)
+    for (const background of ['#102f47','#123955','#152f41'])
+      assert.ok((luminance(color)+.05)/(luminance(background)+.05)>=4.5)
+  }
 })
 
 test('Arşivleme sonuçlardan sonra kilitlenir ve görevli künyesi dondurulur.',async ()=>{
@@ -91,12 +112,22 @@ test('Arşivleme sonuçlardan sonra kilitlenir ve görevli künyesi dondurulur.'
   await active.agent.post('/api/events/settings').send({...active.fields,state:'archived',phase:'results'}).expect(409)
   const id=await create({...future,start:'2020-06-10',end:'2020-06-15',deadline:'2020-05-20'})
   const draft=await read(id)
-  await draft.agent.post('/api/events/settings').send({...draft.fields,state:'published',phase:'results'}).expect(200)
+  const config={...draft.fields.config,customColor:true,color:'#A9E3EA'}
+  await draft.agent.post('/api/events/settings').send({...draft.fields,state:'published',phase:'results',config}).expect(200)
   const {agent,fields}=await read(id)
+  assert.equal(fields.config.color,'#a9e3ea')
   await agent.post('/api/events/settings').send({...fields,state:'archived'}).expect(200)
   assert.equal(one('SELECT state FROM events WHERE id=?',id)?.state,'archived')
   assert.ok(one('SELECT summary FROM archive_credits WHERE event_id=?',id))
   await agent.post('/api/events/settings').send(fields).expect(409)
+  const clone=await read(await create({...future,source:id}))
+  assert.equal(clone.fields.config.color,'#a9e3ea')
+  await clone.agent.post('/api/events/settings').send({...clone.fields,
+    config:{...clone.fields.config,customColor:false,color:'#ffd05b'}}).expect(200)
+  const visitor=await as(0,'2027')
+  const {body}=await visitor.get('/api/events/'+id+'/public').expect(200)
+  assert.equal(body.config.color,'#a9e3ea')
+  assert.equal(body.config.customColor,true)
 })
 
 test('Özel yapılandırma anahtarları oturum ve genel API yanıtlarına eklenmez.',async ()=>{

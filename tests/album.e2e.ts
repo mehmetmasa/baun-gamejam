@@ -108,8 +108,24 @@ test('Kamp albümünde arşiv, canlı duvar, mobil yükleme, yayın, yorum ve bi
   await login(8)
   await go('galeri/onay','kis')
   const video=find('.al-review-item').filter({hasText:'Kamp renkleri'}).locator('video')
+  await find('[data-al=moderate][data-status=reported]').click()
+  await find('.al-review-item').filter({hasText:'Örnek bildirim'}).waitFor()
+  await find('[data-al=moderate][data-status=reported][aria-pressed=true]').waitFor()
+  assert.equal(await video.count(),0)
+  await find('[data-al=moderate][data-status=pending]').click()
   await video.waitFor()
+  assert.equal(await find('.al-review-item').filter({hasText:'Örnek bildirim'}).count(),0)
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth),'Moderasyon filtresi taşıyor')
   await page.waitForFunction(()=>document.querySelector<HTMLVideoElement>('.al-review video')?.videoWidth===64)
+  await video.evaluate(async el=>{
+    const clip=el as HTMLVideoElement
+    clip.muted=true
+    await clip.play()
+  })
+  await page.waitForFunction(()=>document.querySelector<HTMLVideoElement>('.al-review video')?.ended)
+  if(process.env.EVIDENCE_DIR) {
+    await find('.al-review').screenshot({path:process.env.EVIDENCE_DIR+'/album-onay-mobil.png'})
+  }
   const url=await video.getAttribute('src')
   assert.ok(url)
   const part=await page.request.get(url,{headers:{Range:'bytes=0-63'}})

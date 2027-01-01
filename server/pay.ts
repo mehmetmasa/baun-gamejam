@@ -37,6 +37,7 @@ interface PayRow {
   minutes: number|null
   rate: number|null
   defaultRate: number|null
+  rateVersion: number
   customRate: number|null
   version: number
   status: 'pending'|'approved'|'paid'
@@ -132,6 +133,7 @@ function getRow(req: Request, key: z.infer<typeof approve>, ownTime=false) {
   const row = one<PayRow>('SELECT * FROM pay_rows WHERE eventId=? AND userId=? AND lessonId=?',
     req.eventId,key.userId,key.lessonId)
   check(row,404,'Bu etkinlikte böyle bir eğitim görevi yok.')
+  check(who.id!==row.userId||who.roles.includes(row.role),403,'Bu atölyedeki eğitim görevin artık etkin değil.')
   check(row.version===key.version,409,'Kayıt değişti. Sayfayı yenileyip tekrar dene.')
   return row
 }
@@ -165,7 +167,7 @@ function stage(req: Request, action:'override'|'actual') {
   if(time===null && price===null) {
     run('DELETE FROM payments WHERE event_id=? AND lesson_id=? AND user_id=? AND status=\'pending\'',
       req.eventId,row.lessonId,row.userId)
-    return {version}
+    return {version:row.rateVersion}
   }
   run(`INSERT INTO payments(event_id,lesson_id,user_id,role,minutes,rate,version)
        VALUES(?,?,?,?,?,?,?) ON CONFLICT(event_id,lesson_id,user_id)
@@ -175,6 +177,10 @@ function stage(req: Request, action:'override'|'actual') {
 }
 
 const states = {pending:'Onay bekliyor',approved:'Onaylandı',paid:'Ödendi'}
+function statusLabel(row:PayRow) {
+  if(row.status==='pending'&&row.minutes===null)return ended(row,0)?'Süre bekleniyor':'Planlandı'
+  return states[row.status]
+}
 function csvCell(value:unknown) {
   const content = String(value??'').replace(/[\r\n\t]/g,' ').replaceAll('"','""')
   return '"' + (/^\s*[=+@-]/.test(content) ? "'" : '') + content + '"'
@@ -187,7 +193,10 @@ export function install(router: Router) {
     const manager = who.admin || who.roles.includes('organizator')
     const {userId} = staffQuery.parse(req.query)
     check(manager || !userId || userId===who.id,403,'Yalnızca kendi hakedişlerini görebilirsin.')
-    res.json({manager,today:today(),rows:rows(req.eventId,manager?userId:who.id)})
+    const records=rows(req.eventId,manager?userId:who.id).map(r=>({
+      ...r,statusLabel:statusLabel(r),canReport:ended(r,0)&&(who.id!==r.userId||who.roles.includes(r.role))
+    }))
+    res.json({manager,today:today(),rows:records})
   })
 
   router.get('/pay/history',(req,res)=>{
@@ -274,14 +283,32 @@ export function install(router: Router) {
   router.get('/pay.csv',(req,res)=>{
     requireRole(req,'organizator')
     const amounts = (n:number|null)=> n===null ? '' : (n/100).toFixed(2).replace('.',',')
-    const list = rows(req.eventId)
-    const totals = payTotals(req.eventId)
+    const {userId,status}=staffQuery.extend({status:z.enum(['pending','approved','paid']).optional()}).parse(req.query)
+    const list=rows(req.eventId,userId).filter(r=>!status||r.status===status)
+    const staff=new Map<number,{name:string,planned:number,actual:number,minutes:number,cost:number,paid:number}>()
+    const totals={minutes:0,cost:0,paid:0}
+    for(const r of list){
+      const person=staff.get(r.userId)??{name:r.name,planned:0,actual:0,minutes:0,cost:0,paid:0}
+      staff.set(r.userId,person)
+      person.planned+=r.planned
+      person.actual+=r.minutes??0
+      if(r.status==='pending')continue
+      for(const entry of [person,totals]){
+        entry.minutes+=r.minutes??0
+        entry.cost+=r.amount
+        if(r.status==='paid')entry.paid+=r.amount
+      }
+    }
     const data = [
       ['Ad soyad','Görev','Eğitim','Tarih','Plan (dk)','Gerçekleşen (dk)','Saatlik (TL)','Hakediş (TL)','Durum','Ödeme tarihi','Açıklama'],
       ...list.map(r=>[r.name,r.role==='egitmen'?'Eğitmen':'Yardımcı eğitmen',r.title,r.day,
-        r.planned,r.minutes,amounts(r.rate),amounts(r.amount),states[r.status],r.paidOn,r.note]),
+        r.planned,r.minutes,amounts(r.rate),r.status==='pending'?'':amounts(r.amount),statusLabel(r),r.paidOn,r.note]),
       ['Toplam onaylanan','','','','',totals.minutes,'',amounts(totals.cost)],
-      ['Toplam ödenen','','','','','','',amounts(totals.paid)]
+      ['Toplam ödenen','','','','','','',amounts(totals.paid)],
+      ['Ödenecek','','','','','','',amounts(totals.cost-totals.paid)],
+      [],
+      ['Ad soyad','Planlanan (dk)','Bildirilen (dk)','Onaylı süre (dk)','Hakediş (TL)','Ödenen (TL)','Ödenecek (TL)'],
+      ...[...staff.values()].map(s=>[s.name,s.planned,s.actual,s.minutes,amounts(s.cost),amounts(s.paid),amounts(s.cost-s.paid)])
     ]
     audit(req,'pay.export')
     res.attachment('hakedis.csv').type('text/csv').send('\uFEFF'+data.map(r=>r.map(csvCell).join(';')).join('\r\n'))

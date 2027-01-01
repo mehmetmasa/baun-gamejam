@@ -58,7 +58,7 @@ function certificate(doc) {
   const id = 'voyage' + (++serial)
   const logo = boat.replace('<svg ', '<svg x="85" y="73" width="78" height="71" ').replaceAll('#0b5080','#fffae9')
   const seal = stamp('JAM ADASI').replace(/ • [0-9]{4} • /,' • '+esc(doc.year)+' • ').replace('<svg ', '<svg x="0" y="0" width="161" height="161" ')
-  const heading = doc.type
+  const headingSize = Math.min(79, Math.floor(660 / widthOf(doc.type)))
   const copy = doc.award ? doc.award + ' · ' + doc.body : doc.body
   const title = `${doc.name} · ${doc.type} · ${doc.code}`
   const ripples = Array.from({length:5},(_,i)=>`<path d="M0 ${709+i*9}Q174 ${745+i*9} 352 ${678+i*9}T673 ${654+i*9}" />`).join('')
@@ -92,7 +92,7 @@ function certificate(doc) {
     <g color="#123955">${logo}</g>
     <text x="181" y="102" font-weight="900" font-size="24" letter-spacing="3">BAÜN  ·  JAM ADASI</text>
     <g transform="translate(95 0)">${lettering(doc.eventName+' · '+doc.year,111,588,55,21,'font-weight="600"')}</g>
-    ${lettering(heading, 182, 696, 114, 79, 'font-family="Fraunces,Georgia,serif" font-weight="700" letter-spacing="-2.6"')}
+    <text x="86" y="256" font-family="Fraunces,Georgia,serif" font-size="${headingSize}" font-weight="700" letter-spacing="-.025em">${esc(doc.type)}</text>
     <path d="M84 288Q322 268 536 285Q315 280 86 297Zm46 11q128-17 250-10" fill="#ecae30"/>
     ${lettering(doc.name, 326, 627, 94, 61, 'font-family="Fraunces,Georgia,serif" font-style="italic" font-weight="700" fill="#ab4429" letter-spacing="-1"')}
     ${lettering(copy, 423, 578, 132, 25, 'font-weight="500"')}
@@ -266,16 +266,22 @@ function organizer() {
         <span class="badge">${p.automatic?'Otomatik düzenleme açık':'Elle düzenleme'} ${icon('chevron-down',17)}</span>
       </summary>
       <form class="stack" data-pref>
-        <div class="grid2">
-          <div class="stack">
-            <label class="field">Katılımcı için en düşük devam oranı (%)
-              <input type="number" min="0" max="100" step="1" name="minimum" value="${p.minimum??''}" placeholder="Kampın devam koşulunu kullan">
+        <label class="row"><input type="checkbox" name="automatic"${p.automatic?' checked':''}>Koşullar sağlandığında otomatik düzenle</label>
+        <fieldset class="doc-rules">
+          <legend>Gerekli tamamlama oranları</legend>
+          <div class="grid2">
+            <label class="field">Katılımcı devamı (%)
+              <input type="number" min="0" max="100" step="1" name="minimum" value="${p.minimum??''}" placeholder="Kampın devam oranı">
             </label>
-            <label class="row"><input type="checkbox" name="automatic"${p.automatic?' checked':''}>Koşullar sağlandığında otomatik düzenle</label>
+            ${[['juryMinimum','Jüri değerlendirmeleri'],['instructorMinimum','Eğitmenin atölyeleri'],
+              ['assistantMinimum','Yardımcı eğitmenin atölyeleri']].map(([key,title])=>
+              `<label class="field">${title} (%)
+                <input type="number" min="1" max="100" step="1" required name="${key}" value="${p[key]}">
+              </label>`).join('')}
           </div>
-          <div class="stack fine muted"><p>Katılımcı belgeleri tüm yoklamalar kesinleşince, eğitmen ve yardımcı eğitmen belgeleri görevli oldukları atölyeler tamamlanınca düzenlenir.</p>
-            <p>Sonuçlar açıklandığında onaylı değerlendirme yapan jüri üyeleri ile ödül kazanan takımların üyeleri belge alabilir.</p></div>
-        </div>
+          <p class="fine muted">Katılımcı belgeleri tüm yoklamalar kesinleşince düzenlenir. Eğitmenler ve yardımcıları için yalnızca görev aldıkları atölyeler sayılır.</p>
+          <p class="fine muted">Jüri ve ödül belgeleri sonuçlar açıklandığında düzenlenir. Jüri üyesinin yalnızca puan verebildiği oyunlardaki onaylı değerlendirmeleri sayılır.</p>
+        </fieldset>
         <h3>Belge metinleri</h3>
         <div class="grid2 doc-templates">${Object.entries(titles).map(([k,title])=>
           `<label class="field">${esc(title)}<textarea minlength="5" maxlength="220" required rows="3" name="${k}">${esc(p.templates[k])}</textarea></label>`
@@ -340,6 +346,9 @@ function mountOrganizer(root) {
     const minimum=fd.get('minimum')
     send(prefs,'settings',{
       minimum:minimum===''?null:Number(minimum),
+      juryMinimum:Number(fd.get('juryMinimum')),
+      instructorMinimum:Number(fd.get('instructorMinimum')),
+      assistantMinimum:Number(fd.get('assistantMinimum')),
       automatic:fd.has('automatic'),
       templates:Object.fromEntries(Object.keys(titles).map(k=>[k,String(fd.get(k)).trim().replace(/\s+/gu,' ')]))
     },()=> 'Belge ayarları kaydedildi.')

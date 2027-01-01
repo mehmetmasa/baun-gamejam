@@ -76,7 +76,12 @@ dialog.al-view {
 .al-write summary {cursor:pointer;font-weight:700}
 .al-write details p {margin-top:8px;overflow-wrap:anywhere}
 .al-review-item {display:grid;grid-template-columns:180px minmax(0,1fr) minmax(150px,190px);gap:24px;align-items:center;overflow-wrap:anywhere}
-.al-review-item h3 {margin:8px 0}
+.al-review-item h2 {margin:8px 0;font-size:var(--item-title)}
+.al-moderation-tabs {flex-wrap:wrap}
+@media(max-width:670px) {
+  .al-moderation-tabs button {flex:1 1 43%;padding:10px 8px;font-size:var(--meta)}
+  .al-moderation-tabs button:first-child {flex-basis:100%}
+}
 .al-review-item>.row {justify-content:flex-end}
 .al-review-item>.row:empty {display:none}
 @media(min-width:961px){

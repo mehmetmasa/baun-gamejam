@@ -4,9 +4,10 @@ import { once } from 'node:events'
 import { chromium, type Page } from 'playwright-core'
 import { samplePdf } from './pdf.ts'
 
-test('Mobil kayıt, başvuru, organizatör incelemesi ve davet yanıtı', {timeout:60_000}, async t=>{
+test('Mobil kayıt, başvuru, organizatör incelemesi ve davet yanıtı', {timeout:90_000}, async t=>{
   assert.equal(process.env.NODE_ENV,'test','Tarayıcı testi yalnız bellek içi veritabanıyla çalışır.')
   const {app}=await import('../server/app.ts')
+  const {deliverMail}=await import('../server/alerts-mail.ts')
   const {run}=await import('../server/base.ts')
   // Keep the synthetic application period open on future test runs.
   if(Date.now()>Date.parse('2027-04-25T23:59:59+03:00'))
@@ -25,7 +26,7 @@ test('Mobil kayıt, başvuru, organizatör incelemesi ve davet yanıtı', {timeo
   const errors:string[]=[]
   async function open(path:string,width:number){
     const page=await browser.newPage({baseURL,locale:'tr-TR',viewport:{width,height:844},reducedMotion:'reduce'})
-    page.setDefaultTimeout(7500)
+    page.setDefaultTimeout(15_000)
     page.on('pageerror',error=>errors.push(error.message))
     page.on('response',response=>{
       if(!response.ok() && response.url().includes('/api/'))errors.push(response.status()+' '+new URL(response.url()).pathname)
@@ -42,6 +43,22 @@ test('Mobil kayıt, başvuru, organizatör incelemesi ve davet yanıtı', {timeo
       await page.screenshot({path:process.env.EVIDENCE_DIR+'/'+name+'.png',fullPage:!inDialog})
     }
   }
+
+  const manager=await open('yonetim/puanlama',1320)
+  await manager.locator('[data-demo="8"]').click()
+  const settings=manager.locator('[data-rules]')
+  await settings.locator('[name=requiredField][value=motivation]').check()
+  const weights=settings.locator('[name=weight]')
+  for(const [index,value] of ['33.33','33.33','33.34'].entries()) await weights.nth(index).fill(value)
+  await inspect(manager,'basvuru-ayarlar')
+  await manager.setViewportSize({width:390,height:844})
+  await manager.locator('#siteheader [data-theme]').click()
+  await inspect(manager,'basvuru-ayarlar-koyu-mobil')
+  await manager.locator('#siteheader [data-theme]').click()
+  await manager.setViewportSize({width:1320,height:844})
+  const saved=manager.waitForResponse(r=>r.request().method()==='POST' && r.url().endsWith('/api/admission/rules'))
+  await settings.locator('.ar-submit').click()
+  assert.equal((await saved).status(),200)
 
   const student=await open('basvuru',375)
   await student.locator('.ap-result [href="#/giris/kayit"]').click()
@@ -68,6 +85,8 @@ test('Mobil kayıt, başvuru, organizatör incelemesi ve davet yanıtı', {timeo
   await inspect(student,'basvuru-mobil')
   await next()
   await form.locator('.ap-track label:first-child').click()
+  assert.equal(await form.locator('[name=motivation]').getAttribute('required'),'')
+  await inspect(student,'basvuru-motivasyon')
   await form.locator('[name=motivation]').fill('İlk oyunumu ekibimle tamamlamak istiyorum.')
   await next()
   await form.locator('[data-ap=save]').click()
@@ -77,8 +96,7 @@ test('Mobil kayıt, başvuru, organizatör incelemesi ve davet yanıtı', {timeo
   await next()
   await student.locator('.ap-letter').getByText('Başvurun alındı').waitFor()
 
-  const manager=await open('yonetim/basvurular',1320)
-  await manager.locator('[data-demo="8"]').click()
+  await manager.locator('.pano-actions [href="#/yonetim/basvurular"]').click()
   await manager.locator('.ar-row').filter({hasText:'Kumsal Örnek'}).locator('[data-review]').click()
   const record=manager.locator('dialog.ar-record')
   const [download]=await Promise.all([
@@ -100,9 +118,36 @@ test('Mobil kayıt, başvuru, organizatör incelemesi ve davet yanıtı', {timeo
   await record.locator('[data-decision] button').click()
   await record.waitFor({state:'detached'})
 
+  const delivered:string[]=[]
+  await deliverMail(async message=>{
+    if(message.to==='kumsal@ogr.balikesir.edu.tr' && message.text.includes('#/durum/davet/'))
+      delivered.push(message.text)
+  })
+  assert.equal(delivered.length,1)
+  const invitation=new URL(delivered[0].trim().split('\n').at(-1)!)
+  assert.equal(invitation.searchParams.get('event'),'2027')
+  const confirmation=await open(invitation.hash.slice(2),390)
+  await confirmation.locator('.ap-result [href="#/giris/davet"]').waitFor()
+  assert.equal(new URL(confirmation.url()).hash,'#/durum/davet')
+  await inspect(confirmation,'basvuru-davet-giris')
+  await confirmation.locator('.ap-result [href="#/giris/davet"]').click()
+  const login=confirmation.locator('[data-action=login]')
+  await login.locator('[name=email]').fill('kumsal@ogr.balikesir.edu.tr')
+  await login.locator('[name=password]').fill('Sadece E2E örneği 2027!')
+  await login.locator('[type=submit]').click()
+  await confirmation.locator('[data-ap=accept]').waitFor()
+  assert.equal(new URL(confirmation.url()).hash,'#/durum/davet')
+  await inspect(confirmation,'basvuru-davet-mobil')
+  await confirmation.locator('#siteheader [data-theme]').click()
+  await confirmation.setViewportSize({width:1466,height:796})
+  await inspect(confirmation,'basvuru-davet-koyu')
+  await confirmation.locator('[data-ap=accept]').click()
+  const request=confirmation.waitForRequest(r=>r.url().endsWith('/api/admission/reply'))
+  await confirmation.locator('dialog [data-ap=yes]').click()
+  assert.ok((await request).postDataJSON().token===invitation.hash.split('/').at(-1))
+  await confirmation.locator('.ap-letter').getByText('Katılımın onaylandı').waitFor()
+  assert.equal(new URL(confirmation.url()).hash,'#/durum')
   await student.reload()
-  await student.locator('[data-ap=accept]').click()
-  await student.locator('dialog [data-ap=yes]').click()
   await student.locator('.ap-letter').getByText('Katılımın onaylandı').waitFor()
   await inspect(student,'basvuru-kabul')
   const session=await (await student.request.get('/api/session?event=2027')).json()

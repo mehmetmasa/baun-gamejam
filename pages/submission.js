@@ -1,6 +1,6 @@
 import {api,session,download} from '../client.js'
 import {banner,dialog,esc,icon,refresh,toast} from '../core.js'
-import {formHtml,mountForm} from './submit-form.js'
+import {formHtml,mountForm,isUploadedVideo} from './submit-form.js'
 
 const date = ms => new Date(ms).toLocaleString('tr-TR',{
   timeZone:'Europe/Istanbul',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'
@@ -19,11 +19,25 @@ export function gameActions(game) {
   return `<div class="row sb-actions">${button}
     ${game.url ? link(game.url,'Oyunu indir','download') : ''}
     ${game.source ? link(game.source,'Kaynak kodu','code') : ''}
-    ${game.video ? link(game.video,'Tanıtım videosu','video') : ''}
+    ${isUploadedVideo(game.video) ?
+      `<button class="arrow" data-trailer="${esc(game.video)}" data-event="${esc(game.eventId||session.event.id)}" data-title="${esc(game.title)}">${icon('video',17)} Tanıtım videosu</button>` :
+      game.video ? link(game.video,'Tanıtım videosu','video') : ''}
   </div>`
 }
 
 export function mountGameActions(root) {
+  for (const button of root.querySelectorAll('[data-trailer]')) {
+    button.onclick=()=>{
+      const {title,trailer,event}=button.dataset
+      const box = dialog(title+' · Tanıtım videosu',
+        `<video controls playsinline preload="metadata" aria-label="${esc(title)} tanıtım videosu" src="${esc(download(trailer,event))}"></video>
+        <p class="muted fine" role="alert" hidden>Video açılamadı. Bağlantını veya video biçimini kontrol et.</p>`)
+      box.classList.add('sb-play')
+      const video=box.querySelector('video')
+      video.onerror=()=>{box.querySelector('p').hidden=false}
+      box.addEventListener('close',()=>{video.pause();video.removeAttribute('src');video.load()},{once:true})
+    }
+  }
   for (const button of root.querySelectorAll('[data-builtin]')) {
     button.onclick=async()=>{
       const {playGame}=await import('./play.js')
@@ -139,7 +153,7 @@ function confirmVersion(game,publish) {
   const title = publish ? 'Oyunu yayımla' : 'Jüri sürümünü kesinleştir'
   const box = dialog(title,`<div class="stack">
     <p><strong>${esc(game.team)} · ${esc(game.title)} · Sürüm ${game.version}</strong></p>
-    <p>${publish?'Oyun, bağlantılar, takım üyelerinin baş harfleri ve görevleri herkese açılacak. Yayın onayı geri alınamaz.':
+    <p>${publish?'Oyun, görseller, tanıtım videosu, bağlantılar ve takım üyelerinin baş harfleriyle görevleri herkese açılacak. Yayın onayı geri alınamaz.':
       'Yalnızca bu sürüm jüriye sunulacak. Seçim değiştirilemez ve takım yeni sürüm gönderemez.'}</p>
     <p role="alert" hidden></p>
     <div class="row"><button class="btn line" data-cancel>Vazgeç</button>

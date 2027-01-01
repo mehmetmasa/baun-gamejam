@@ -1,11 +1,13 @@
 import { z } from 'zod'
+import { createHash, randomBytes } from 'node:crypto'
 import type { Request, Router } from 'express'
 import { all, audit, check, event, one, run, tx, notify, requireRole, type EventRow } from './base.ts'
 import { studentEmail } from './auth.ts'
+import { cancelActivationMail } from './alerts-mail.ts'
 import { assertFile } from './files.ts'
 import {
-  applicationSchema, capacity, getRules, migrate, ranked, ruleSchema, saveEntry, seedEntries,
-  statuses, updateRules, type Candidate, type Ranked
+  applicationSchema, candidateAccess, capacity, getRules, migrate, ranked, ruleSchema, saveEntry, seedEntries,
+  statuses, submissionRevision, updateRules, type Candidate, type Ranked
 } from './admission-store.ts'
 
 export const seed = seedEntries
@@ -15,7 +17,7 @@ function open(e:EventRow){
     Date.now() <= Date.parse(e.deadline+'T23:59:59.999+03:00')
 }
 function eligible(req:Request){
-  return !!req.user && studentEmail(req.user.email) &&
+  return !!req.user && studentEmail(req.user.email,req.user.id) &&
     !!one('SELECT 1 FROM users WHERE id=? AND verified=1 AND active=1',req.user.id)
 }
 function applicant(req:Request){
@@ -26,6 +28,9 @@ function applicant(req:Request){
   return user
 }
 
+type ApplicantRecord=Candidate & {candidate_access:number}
+const canReceive=(row:ApplicantRecord)=>!!row.verified && !!row.candidate_access && studentEmail(row.email,row.user_id)
+
 function own(req:Request) {
   if(!req.user) return null
   const row=one(`SELECT a.*,u.email FROM applications a JOIN users u ON a.user_id=u.id WHERE a.event_id=? AND a.user_id=?`,
@@ -35,7 +40,7 @@ function own(req:Request) {
   let waitlistNumber=null
   if(row.status==='waitlist'){
     const queue=ranked(req.eventId,0,{status:'waitlist',track:row.track},false).rows
-    const n=queue.filter(a=>a.verified && a.active).findIndex(a=>a.id===row.id)
+    const n=queue.filter(canReceive).findIndex(a=>a.id===row.id)
     if(n>=0) waitlistNumber=n+1
   }
   return {...app,extras:JSON.parse(row.extras),waitlistNumber}
@@ -44,39 +49,52 @@ function own(req:Request) {
 function find(req:Request){
   const reviewer=requireRole(req,'organizator')
   const id=z.coerce.number().int().positive().parse(req.params.id)
-  const app=one<Candidate>('SELECT * FROM applications WHERE event_id=? AND id=?',req.eventId,id)
+  const app=one<ApplicantRecord>(`SELECT a.*,u.email,${candidateAccess} FROM applications a JOIN users u ON u.id=a.user_id
+    WHERE a.event_id=? AND a.id=?`,req.eventId,id)
   check(app,404,'Başvuru bulunamadı.')
   check(app.user_id!==reviewer.id,403,'Kendi başvurunu değerlendiremezsin.')
   return app
 }
-function editable(req:Request){
+function editable(req:Request,revision:number){
   const app=find(req)
   check(['sent','waitlist'].includes(app.status),409,'Bu başvuru için karar verilmiş.')
+  check(app.revision===revision,409,'Aday başvurusunu güncelledi. Listeyi yenileyip son belgeyi ve yanıtları yeniden incele.')
   return app
 }
 
-function invite(e:EventRow,app:Candidate,reason:string){
+const activationToken=z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+const digest=(token:string)=>createHash('sha256').update(token).digest('hex')
+
+// The applicant already has a verified identity. Their participation account
+// is scoped to the application, and carries no permissions until consent.
+function invite(e:EventRow,app:ApplicantRecord,reason:string){
   check(app.verified===1,409,'Önce öğrenci durumunu doğrula.')
-  check(one('SELECT 1 FROM users WHERE id=? AND active=1 AND verified=1',app.user_id),409,'Başvuru hesabı etkin değil.')
+  check(canReceive(app),409,'Öğrencinin bu etkinlikte etkin bir aday hesabı yok.')
   const space=capacity(e).find(c=>c.track===app.track)!
   check(space.used<space.total,409,'Bu alandaki kontenjan dolu.')
-  const expires=Date.now()+JSON.parse(e.config).replyHours*3600000
+  const now=Date.now(), expires=now+JSON.parse(e.config).replyHours*3600000
   const changed=run(`UPDATE applications SET status='invited',reason=?,expires_at=?
     WHERE id=? AND event_id=? AND status IN ('sent','waitlist')`,reason,expires,app.id,e.id)
   check(changed.changes===1,409,'Başvuru durumu değişti. Listeyi yenile.')
+  const token=randomBytes(32).toString('base64url')
+  run('INSERT INTO admission_memberships(application_id,activation_hash,created_at) VALUES (?,?,?)',
+    app.id,digest(token),now)
+  const site=(process.env.PUBLIC_URL || 'http://127.0.0.1:4173').replace(/\/+$/,'')
+  const activationLink=site+'/?event='+encodeURIComponent(e.id)+'#/durum/davet/'+token
   const when=new Date(expires).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})
-  notify(e.id,app.user_id,'Kampa kabul edildin',e.name+' etkinliğine davetlisin. '+when+' (Türkiye saati) öncesinde Başvuru durumum sayfasından yanıt ver.',{category:'invitation',expiresAt:expires})
+  notify(e.id,app.user_id,'Kampa kabul edildin',e.name+' etkinliğine davetlisin. '+when+' (Türkiye saati) öncesinde Başvuru durumum sayfasından yanıt ver. Onayladığında katılımcı hesabın etkinleşecek.',
+    {category:'invitation',expiresAt:expires,activationLink})
 }
 
-function decide(e:EventRow,app:Candidate,status:'waitlist'|'rejected',reason:string){
-  if(status==='waitlist') check(app.verified,409,'Önce öğrenci durumunu doğrula.')
+function decide(e:EventRow,app:ApplicantRecord,status:'waitlist'|'rejected',reason:string){
+  if(status==='waitlist') check(canReceive(app),409,'Yedek liste için doğrulanmış ve etkin bir aday hesabı gerekiyor.')
   run('UPDATE applications SET status=?,reason=? WHERE id=? AND event_id=?',status,reason,app.id,e.id)
   notify(e.id,app.user_id,'Başvurun değerlendirildi',e.name+(status==='waitlist'?' için yedek listedesin. Sıranı başvuru ekranından takip edebilirsin.':' için bu kez yer ayıramadık.'))
 }
 
 function promote(e:EventRow,track:Candidate['track']){
   if(e.state!=='published' || e.phase==='results') return
-  const next=ranked(e.id,0,{status:'waitlist',track},false).rows.find(a=>a.verified && a.active)
+  const next=ranked(e.id,0,{status:'waitlist',track},false).rows.find(canReceive)
   if(next) invite(e,next,'Boşalan kontenjan için yedek sırasından davet')
 }
 
@@ -90,24 +108,43 @@ export function expireInvitations(){
     if(!e) return
     const changed=run("UPDATE applications SET status='expired' WHERE id=? AND status='invited' AND expires_at<=?",a.id,Date.now())
     if(changed.changes===0) return
+    run('DELETE FROM admission_memberships WHERE application_id=? AND activated_at IS NULL',a.id)
+    cancelActivationMail(e.id,a.user_id)
     notify(e.id,a.user_id,'Davet süresi sona erdi',e.name+' için yanıt süren doldu.')
     promote(e,a.track)
   })
 }
 
+function pending(req:Request,token?:string){
+  const user=requireRole(req)
+  const app=one<Candidate & {activation_hash:string|null}>(`
+    SELECT a.*,m.activation_hash FROM applications a JOIN admission_memberships m ON m.application_id=a.id
+    JOIN events e ON e.id=a.event_id
+    WHERE a.event_id=? AND a.user_id=? AND a.status='invited' AND a.verified=1 AND a.expires_at>?
+      AND m.activated_at IS NULL AND e.state='published' AND e.phase<>'results'`,req.eventId,user.id,Date.now())
+  if(token!==undefined) check(app?.activation_hash===digest(token),410,'Davet bağlantısı geçersiz veya süresi dolmuş.')
+  check(app,409,'Yanıt bekleyen geçerli bir davetin yok.')
+  check(user.roles.includes('aday') && eligible(req),403,'Başvurunu yaptığın doğrulanmış öğrenci hesabıyla giriş yap.')
+  return app
+}
+
 function reply(req:Request){
   const user=requireRole(req)
-  const {accept}=z.strictObject({accept:z.boolean()}).parse(req.body)
+  const {accept,token}=z.strictObject({accept:z.boolean(),token:activationToken.optional()}).parse(req.body)
   expireInvitations()
   tx(()=>{
     const e=event(req)
-    const app=one<Candidate>("SELECT * FROM applications WHERE event_id=? AND user_id=? AND status='invited'",e.id,user.id)
-    check(app && app.expires_at && Date.now()<app.expires_at && e.state==='published',409,'Yanıt bekleyen geçerli bir davetin yok.')
+    const app=pending(req,token)
     run('UPDATE applications SET status=? WHERE event_id=? AND id=?',accept?'accepted':'declined',e.id,app.id)
+    cancelActivationMail(e.id,user.id)
     if(accept){
+      run('UPDATE admission_memberships SET activation_hash=NULL, activated_at=? WHERE application_id=?',Date.now(),app.id)
       run("INSERT OR IGNORE INTO roles(event_id,user_id,role) VALUES (?,?,'katilimci')",e.id,user.id)
       run("DELETE FROM roles WHERE event_id=? AND user_id=? AND role='aday'",e.id,user.id)
-    }else promote(e,app.track)
+    }else{
+      run('DELETE FROM admission_memberships WHERE application_id=?',app.id)
+      promote(e,app.track)
+    }
     notify(e.id,user.id,'Davet yanıtın kaydedildi',e.name+(accept?' için katılımın kesinleşti. Katılımcı panelini açabilirsin.':' davetini reddettin.'))
     audit(req,accept?'admission.accept':'admission.decline',String(app.id))
   })
@@ -123,7 +160,7 @@ function rank(req:Request){
     const spaces=capacity(e)
     const reason='Doğrulanmış ve puanlanmış başvuruların kontenjana göre sıralanması'
     for(const a of ranked(e.id,0,{},false).rows){
-      if(a.user_id===user.id || !a.active || !a.verified || !a.reviews || !['sent','waitlist'].includes(a.status)) continue
+      if(a.user_id===user.id || !a.reviews || !['sent','waitlist'].includes(a.status) || !canReceive(a)) continue
       const space=spaces.find(c=>c.track===a.track)!
       if(space.used<space.total) {
         invite(e,a,reason)
@@ -197,6 +234,11 @@ export function install(router:Router) {
     })
     res.json({ok:true})
   })
+  router.post('/admission/invitation',(req,res)=>{
+    const {token}=z.strictObject({token:activationToken}).parse(req.body)
+    pending(req,token)
+    res.json({ok:true})
+  })
   router.post('/admission/reply',(req,res)=>{
     reply(req)
     res.json({ok:true})
@@ -232,9 +274,9 @@ export function install(router:Router) {
     res.json(await githubProfile(app.github))
   })
   router.post('/admission/:id/verify',(req,res)=>{
-    const {verified}=z.strictObject({verified:z.boolean()}).parse(req.body)
+    const {verified,revision}=z.strictObject({verified:z.boolean(),revision:submissionRevision}).parse(req.body)
     tx(()=>{
-      const a=editable(req)
+      const a=editable(req,revision)
       check(!verified || a.transcript,409,'İncelenecek transkript bulunamadı.')
       run("UPDATE applications SET verified=?,status=CASE WHEN ?=0 THEN 'sent' ELSE status END WHERE id=? AND event_id=?",
         Number(verified),Number(verified),a.id,req.eventId)
@@ -244,9 +286,9 @@ export function install(router:Router) {
   })
   router.post('/admission/:id/review',(req,res)=>{
     const user=requireRole(req,'organizator')
-    const {ratings,note}=z.strictObject({ratings:z.array(z.number().min(0).max(100)).min(1).max(12),note:z.string().trim().max(2000).default('')}).parse(req.body)
+    const {ratings,note,revision}=z.strictObject({ratings:z.array(z.number().min(0).max(100)).min(1).max(12),note:z.string().trim().max(2000).default(''),revision:submissionRevision}).parse(req.body)
     tx(()=>{
-      const a=editable(req)
+      const a=editable(req,revision)
       const {criteria}=getRules(req.eventId)
       check(ratings.length===criteria.length,400,'Her ölçüt için bir puan gir.')
       const score=Math.min(100,ratings.reduce((sum,n,i)=>sum+n*criteria[i].weight/100,0))
@@ -259,12 +301,12 @@ export function install(router:Router) {
   })
   router.post('/admission/:id/decision',(req,res)=>{
     requireRole(req,'organizator')
-    const {status,reason}=z.strictObject({status:z.enum(['invited','waitlist','rejected']),reason:z.string().trim().min(3).max(500)}).parse(req.body)
+    const {status,reason,revision}=z.strictObject({status:z.enum(['invited','waitlist','rejected']),reason:z.string().trim().min(3).max(500),revision:submissionRevision}).parse(req.body)
     expireInvitations()
     tx(()=>{
       const e=event(req)
       check(e.state==='published' && e.phase!=='results',409,'Bu etkinliğin kabul dönemi kapalı.')
-      const a=editable(req)
+      const a=editable(req,revision)
       if(status==='invited') invite(e,a,reason)
       else decide(e,a,status,reason)
       audit(req,'admission.'+status,String(a.id))

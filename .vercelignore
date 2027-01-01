@@ -17,3 +17,4 @@ playwright-report/
 output/
 taslaklar.html
 assets/ada.png
+dist/

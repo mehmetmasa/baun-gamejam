@@ -1,5 +1,6 @@
 import {banner,icon,stamp,esc,refresh,dialog,toast} from '../core.js'
 import {api,session,upload,download} from '../client.js'
+import {asCsv,asWorkbook} from './admin-export.js'
 
 let data
 export async function load(){
@@ -75,11 +76,16 @@ function home(){
   </div>`
 }
 
-function budget(){
-  const {income,expense,fees,sponsorship,balance}=data.totals
+function expenseCategories(){
   const costs = new Map()
   for (const t of data.budget) if (t.kind==='Gider') costs.set(t.category,(costs.get(t.category)||0)+t.amount)
-  if (fees) costs.set('Eğitim',(costs.get('Eğitim')||0)+fees)
+  if (data.totals.fees) costs.set('Eğitim',(costs.get('Eğitim')||0)+data.totals.fees)
+  return [...costs].sort((a,b)=>b[1]-a[1])
+}
+
+function budget(){
+  const {income,expense,fees,sponsorship,balance}=data.totals
+  const costs=expenseCategories()
   return `<div class="op-columns op-ledger">
     <section>${head('Gelir ve giderler',add('budget','Kalem ekle'))}
       <div class="op-lines">${data.budget.map(t=>`<div class="op-entry">
@@ -95,10 +101,15 @@ function budget(){
       <p class="op-total">${money(Math.abs(balance))}</p>
       <div class="op-stripe"><i style="width:${income?Math.min(100,expense/income*100):expense?100:0}%"></i></div>
       ${line('Toplam gelir',money(income))}${line('Toplam gider',money(expense))}
-      ${costs.size?`<h3>Gider dağılımı</h3>${[...costs].sort((a,b)=>b[1]-a[1]).map(([category,amount])=>line(category,money(amount))).join('')}`:''}
-      ${button('report','Maliyet raporu indir (CSV)','download','','arrow')}
+      ${costs.length?`<h3>Gider dağılımı</h3>${costs.map(([category,amount])=>line(category,money(amount))).join('')}`:''}
+      <h3>Maliyet raporu</h3>
+      <div class="op-exports">
+        ${button('report','CSV','download','title="CSV indir"','btn line small')}
+        ${button('workbook','Excel','sheet','title="Excel XML çalışma kitabı indir"','btn line small')}
+        ${button('print','Yazdır / PDF','printer','','btn small')}
+      </div>
     </aside>
-  </div>`
+  </div>${printableReport()}`
 }
 
 function sponsors(){
@@ -122,14 +133,19 @@ function sponsors(){
   </div>`
 }
 
+const assignedTeam=item=>data.teams.find(t=>t.id===item.team_id)
+const holder=item=>item.team_id?assignedTeam(item)?.name||'Takım değişti, yeniden ata':'Atanmadı'
 function supplies(){
-  const team=item=>item.team_id?data.teams.find(t=>t.id===item.team_id)?.name||'Takım değişti, yeniden ata':'Atanmadı'
   return `<div class="grid2 op-stock">
     <section>${head('Ekipman ve alanlar',add('inventory','Kaynak ekle'))}
       <div class="op-lines">${data.inventory.map(t=>`<div class="op-entry">
         <span class="op-qty">${icon(t.kind==='workspace'?'armchair':'package',22)}</span><div class="op-main">
         <small>${t.kind==='workspace'?t.qty+' kişilik çalışma alanı':t.qty+' adet ekipman'}</small><strong>${esc(t.name)}</strong>
-        <small>${esc(t.location)} · ${esc(team(t))}</small></div>${edition('inventory',t)}
+        <small>${esc(t.location)} · ${esc(holder(t))}</small>
+        ${t.kind==='workspace'&&assignedTeam(t)?.size>t.qty?`<small class="op-warning">${assignedTeam(t).size} kişilik takım için ek yer gerekiyor.</small>`:''}
+        ${t.kind==='equipment'&&!archived()&&(data.teams.length||t.team_id)?button('assign','Tahsis et','arrow-right',
+          `data-collection="inventory" data-id="${t.id}" aria-label="Tahsis et · ${esc(t.name)} · ${esc(t.location)} · ${esc(holder(t))}"`,'arrow'):''}
+        </div>${edition('inventory',t)}
       </div>`).join('')||empty('Henüz ekipman veya alan eklenmedi.')}</div>
     </section>
     <section class="paper op-cafe">${illustration('kare-4')}${head('Öğünler',add('meals','Öğün ekle'))}
@@ -276,6 +292,30 @@ function edit(key,item={}){
   }
 }
 
+function assign(item){
+  const options=data.teams.filter(t=>item.team_id!==t.id).map(t=>[t.id,t.name])
+  if(item.team_id)options.push(['stock','Ortak stoka iade'])
+  const form=modal('Ekipman tahsisi',`
+    <div><strong>${esc(item.name)}</strong><p class="muted fine">${esc(holder(item))} · ${esc(item.location)} · ${item.qty} adet</p></div>
+    ${pick('team_id','Hedef',[['','Seç'],...options],'')}
+    ${field('qty','Aktarılacak adet',1,'number',`min="1" max="${item.qty}"`)}
+    ${field('location','Yeni konum',item.location)}
+    <p class="fine muted" role="status"></p>`,'Aktar',async values=>{
+    await api('/ops/inventory/assign',{...versionOf(item),qty:Number(values.qty),location:values.location,
+      team_id:values.team_id==='stock'?null:Number(values.team_id)})
+    return 'Ekipman tahsisi kaydedildi.'
+  })
+  const qty=form.elements.qty
+  const update=()=>{
+    const remaining=item.qty-qty.valueAsNumber
+    form.querySelector('[role=status]').textContent=qty.validity.valid?
+      remaining?`Mevcut kayıtta ${remaining} adet kalacak.`:'Bu kayıttaki ekipmanın tamamı aktarılacak.':
+      `1 ile ${item.qty} arasında bir sayı gir.`
+  }
+  qty.oninput=update
+  update()
+}
+
 function removeItem(key,item){
   modal('Kaydı sil',`<p><strong>${esc(item.name)}</strong> kaydı silinecek. Bu işlem geri alınamaz.</p>`,'Kaydı sil',async ()=>{
     await api('/ops/'+key+'/remove',versionOf(item))
@@ -283,26 +323,42 @@ function removeItem(key,item){
   })
 }
 
-function costReport(){
+function reportTables(){
   const {income,expense,fees,balance}=data.totals
-  const rows=[
-    ['Etkinlik','İşlem','Kategori','Açıklama','Tutar (₺)'],
-    ...data.budget.map(t=>[session.event.name,t.kind,t.category,t.name,t.amount]),
-    ...data.sponsors.filter(s=>s.cash).map(s=>[session.event.name,'Gelir','Sponsor',s.name,s.cash]),
-    [session.event.name,'Gider','Eğitim','Eğitmen hakedişleri',fees],
-    ['','','','Toplam gelir',income],
-    ['','','','Etkinlik maliyeti',expense],
-    ['','','','Bakiye',balance]
-  ]
-  const cell=value=>{
-    if(typeof value==='number')return (value/100).toFixed(2).replace('.',',')
-    const safe=/^\s*[=+@-]/.test(value)?"'"+value:value
-    return '"'+safe.replaceAll('"','""')+'"'
-  }
-  const csv=rows.map(row=>row.map(cell).join(';')).join('\r\n')
+  return [
+    {title:'Maliyet özeti',headers:['Etkinlik','Kalem','Tutar (₺)'],rows:[
+      [session.event.name,'Toplam gelir',income/100],[session.event.name,'Etkinlik maliyeti',expense/100],
+      [session.event.name,'Bakiye',balance/100]
+    ]},
+    {title:'Gider dağılımı',headers:['Kategori','Tutar (₺)'],rows:expenseCategories().map(([name,value])=>[name,value/100])},
+    {title:'İşlemler',headers:['Açıklama','İşlem','Kategori','Tutar (₺)'],rows:[
+      ...data.budget.map(t=>[t.name,t.kind,t.category,t.amount/100]),
+      ...data.sponsors.filter(s=>s.cash).map(s=>[s.name,'Gelir','Sponsor',s.cash/100]),
+      ['Eğitmen hakedişleri','Gider','Eğitim',fees/100]
+    ]},
+    {title:'Ayni destekler',headers:['Sponsor','Kategori','Destek'],rows:data.sponsors.filter(s=>s.in_kind).map(s=>[s.name,s.category,s.in_kind])}
+  ].filter(t=>t.rows.length)
+}
+
+function printableReport(){
+  return `<article class="op-print">
+    <h1>Etkinlik maliyet raporu</h1>
+    <p>${esc(session.event.name)} · ${day(session.event.start)} – ${day(session.event.end)}</p>
+    ${reportTables().map(({title,headers,rows})=>`<table><caption>${title}</caption>
+      <thead><tr>${headers.map(label=>`<th>${label}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(values=>`<tr>${values.map(v=>typeof v==='number'?
+        `<td class="op-number">${money(Math.round(v*100))}</td>`:`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('')}
+  </article>`
+}
+
+function costReport(csv){
+  const tables=reportTables()
+  const file=new Blob([csv?asCsv(tables):asWorkbook(tables)],{
+    type:csv?'text/csv;charset=utf-8':'application/vnd.ms-excel;charset=utf-8'
+  })
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}))
-  a.download=`maliyet-${session.event.id}.csv`
+  a.href=URL.createObjectURL(file)
+  a.download=`maliyet-${session.event.id}.${csv?'csv':'xml'}`
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
@@ -328,8 +384,10 @@ export function mount(root){
     const button=e.target.closest('[data-op]')
     if(!button)return
     const {op,collection,id}=button.dataset
-    if(op==='report')return costReport()
+    if(op==='report'||op==='workbook')return costReport(op==='report')
+    if(op==='print')return window.print()
     const item=data[collection].find(t=>t.id===Number(id))
+    if(op==='assign')return assign(item)
     if(op==='edit')edit(collection,item)
     if(op==='remove')removeItem(collection,item)
   })

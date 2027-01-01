@@ -6,7 +6,7 @@ import { statuses, track } from './admission-store.ts'
 import { attendanceSummaries } from './learn.ts'
 import { budgetTotals } from './ops.ts'
 import { payTotals } from './pay.ts'
-import { publicResults } from './games.ts'
+import { juryProgress, publicResults } from './games.ts'
 
 const filters = z.object({
   faculty: z.string().trim().min(1).max(200).optional(),
@@ -82,25 +82,19 @@ function training(eventId: string) {
 }
 
 function competition(eventId: string) {
-  const judges = one<{count:number}>(`
-    SELECT COUNT(*) AS count FROM roles r JOIN users u ON u.id=r.user_id
-    WHERE r.event_id=? AND r.role='juri' AND u.active=1`, eventId)!.count
-  const teams = all<{name:string,versions:number,game:string|null,published:number,reviews:number}>(`
-    WITH reviews AS (
-      SELECT gr.submission_id, COUNT(*) AS completed FROM game_reviews gr
-      JOIN roles r ON r.event_id=gr.event_id AND r.user_id=gr.judge_id AND r.role='juri'
-      JOIN users u ON u.id=r.user_id AND u.active=1
-      WHERE gr.event_id=? AND gr.final=1 GROUP BY gr.submission_id
-    )
+  const {judges,byGame,expected,reviewed} = juryProgress(eventId)
+  const teams = all<{name:string,versions:number,game:string|null,published:number,entry:number|null}>(`
     SELECT t.name,COUNT(s.id) AS versions,MAX(CASE WHEN s.final=1 THEN s.title END) AS game,
-           COALESCE(MAX(s.published),0) AS published,COALESCE(MAX(r.completed),0) AS reviews
+           COALESCE(MAX(s.published),0) AS published,MAX(CASE WHEN s.final=1 THEN s.id END) AS entry
     FROM teams t LEFT JOIN submissions s ON s.event_id=t.event_id AND s.team_id=t.id
-    LEFT JOIN reviews r ON r.submission_id=s.id AND s.final=1
-    WHERE t.event_id=? AND t.active=1 GROUP BY t.id ORDER BY t.name,t.id`, eventId, eventId)
-  const final = teams.filter(t => t.game !== null).length
+    WHERE t.event_id=? AND t.active=1 GROUP BY t.id ORDER BY t.name,t.id`, eventId)
+    .map(({entry,...team})=>{
+      const progress=entry===null?undefined:byGame.get(entry)
+      return {...team,expected:progress?.expected??0,reviews:progress?.reviewed??0}
+    })
   return {
-    judges, teams, final, submitted: teams.filter(t => t.versions > 0).length,
-    expected: judges * final, reviewed: teams.reduce((sum, t) => sum + t.reviews, 0)
+    judges:judges.length, teams, final:teams.filter(t=>t.game!==null).length,
+    submitted:teams.filter(t=>t.versions>0).length, expected, reviewed
   }
 }
 

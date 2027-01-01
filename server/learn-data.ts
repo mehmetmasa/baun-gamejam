@@ -52,6 +52,10 @@ export function migrateLessons() {
       created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS materials_by_lesson ON lesson_materials(lesson_id);
+    CREATE TABLE IF NOT EXISTS lesson_material_types (
+      material_id INTEGER PRIMARY KEY REFERENCES lesson_materials(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK(kind IN ('note','source','slides','pdf','video','link'))
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS lesson_questions (
       id INTEGER PRIMARY KEY, lesson_id INTEGER NOT NULL REFERENCES lessons(id),
       user_id INTEGER NOT NULL REFERENCES users(id), body TEXT NOT NULL, created_at INTEGER NOT NULL,

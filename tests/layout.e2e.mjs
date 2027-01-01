@@ -75,10 +75,12 @@ test('Harita, kış ve arşiv kapaklarında yükseklik, hizalama ve vurgu rengi 
     }
   }
   // Eski yanıtlarda oturum ve arşiv farklı etkinlik renkleri taşıyabilir.
+  let customColor=false
   await page.route(/\/api\/(session|events\/2026\/public)$/,async route=>{
     const response=await route.fetch()
     const json=await response.json()
     json.config.color=route.request().url().endsWith('/session')?'#a9e3ea':'#ffc79b'
+    json.config.customColor=customColor
     await route.fulfill({response,json})
   })
   await page.goto('/?event=kis#/arsiv/2026')
@@ -86,6 +88,16 @@ test('Harita, kış ve arşiv kapaklarında yükseklik, hizalama ve vurgu rengi 
   for(const mode of ['dark','light']){
     if(await page.locator('html').getAttribute('data-mode')!==mode)await page.locator('#siteheader [data-theme]').click()
     await checkAccent('.ar-archive .btn.sun','arsiv/2026 '+mode)
+  }
+  customColor=true
+  await page.reload()
+  await settle(page)
+  for(const mode of ['light','dark']){
+    if(await page.locator('html').getAttribute('data-mode')!==mode)await page.locator('#siteheader [data-theme]').click()
+    const palette=await page.locator('.ar-archive .btn.sun').evaluate(el=>[
+      getComputedStyle(document.documentElement).getPropertyValue('--sun').trim(),getComputedStyle(el).backgroundColor
+    ])
+    assert.deepEqual(palette,['#a9e3ea','rgb(255, 199, 155)'])
   }
 })
 

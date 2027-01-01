@@ -248,9 +248,10 @@
 .stats-divider h2{font-size:var(--section-title)}
 .stats-table{overflow:auto;scrollbar-width:thin;margin-top:8px}
 .stats-table table{width:100%;border-spacing:0;border-collapse:collapse;font-size:var(--label)}
-.stats-table th,.stats-table td{padding:10px 12px;text-align:right;vertical-align:top;overflow-wrap:normal}
+.stats-table th,.stats-table td{padding:10px 12px;text-align:right;vertical-align:top;overflow-wrap:anywhere}
 .stats-table tr>*:first-child{text-align:left}
-.stats-table thead th{padding-block:11px;background:var(--sand);font-size:var(--meta)}
+.stats-table td [aria-hidden]{display:none}
+.stats-table thead th{padding-block:11px;background:var(--sand);font-size:var(--meta);overflow-wrap:normal}
 .stats-table thead th:first-child{border-radius:8px 0 0 8px}
 .stats-table thead th:last-child{border-radius:0 8px 8px 0}
 .stats-table tbody th{font-weight:600;min-width:110px}
@@ -276,6 +277,18 @@
   .stats-charts{grid-template-columns:minmax(0,1fr)}
   .stats-table th,.stats-table td{padding:9px 7px;font-size:.86rem}
 }
+@media screen and (max-width:760px) {
+  /* Preserve headers for assistive technology while bringing wide rows into the viewport. */
+  .stats-table .stats-rows, .stats-rows tbody{display:block}
+  .stats-rows thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .stats-rows tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
+  .stats-rows tbody tr:has(>:nth-child(4):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .stats-rows tbody tr+tr{border:0;margin-top:8px}
+  .stats-rows tbody th{grid-column:1/-1;background:var(--sand);border-radius:8px;overflow-wrap:anywhere}
+  .stats-rows tbody td{display:grid;gap:3px;text-align:left;overflow-wrap:anywhere;align-content:start}
+  .stats-rows tbody td [aria-hidden]{display:block;color:var(--muted);font-weight:600}
+  .stats-rows tbody tr:hover{background:none}
+}
 @media(max-width:520px){
   .pano-actions:has([data-export]){display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
   .pano-actions [data-export=pdf]{grid-column:1/-1}
@@ -288,6 +301,8 @@
   .stats-table th,.stats-table td{padding-inline:6px}
 }
 @media print{
+  @page{size:A4;margin:13mm}
+  html:has(.stats-page){background:white!important;color-scheme:light}
   body:has(.stats-page){--ink:#123955;--muted:#3e5264;--line:#c7cdd5;--sand:#eff1f4;--card:white;--teal:#086956;background:white!important;color:#123955!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   body:has(.stats-page) #page>:not(.stats-page,.panorama),body:has(.stats-page) .page-path,body:has(.stats-page) .pano-actions,.stats-page .stats-filter,.stats-page .arrow{display:none!important}
   body:has(.stats-page) .wrap{width:100%}

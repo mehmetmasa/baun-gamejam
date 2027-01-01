@@ -22,8 +22,9 @@ export function migrateMail() {
   `)
 }
 
-// Verification codes and one-use links must never be readable by the operator
-// managing an event. Their destination and body only live in an encrypted job.
+// Authentication mail has no public subject. A time-limited invitation also
+// has an encrypted body but exposes its ordinary subject for delivery tracking.
+// Neither the link nor the encrypted contents are part of the tracking API.
 const secret = process.env.MAIL_SECRET
 const key = secret && secret.length >= 32 ? createHash('sha256').update(secret).digest()
   : process.env.NODE_ENV === 'production' ? null : randomBytes(32)
@@ -32,7 +33,14 @@ type Letter = { to: string, subject: string, text: string }
 type Job = { id: number, event_id: string, user_id: number|null, subject: string, body: string,
   private: number, attempts: number, email: string|null, active: number|null }
 
-function secureJob(eventId:string, userId:number|null, message:Letter, expiresAt:number) {
+// Password-protected evaluation accounts use a reserved domain. Keep their
+// in-app notifications without handing synthetic recipients to an SMTP relay.
+export function syntheticRecipient(address:string) {
+  return process.env.NODE_ENV==='production' && /@example\.test$/i.test(address)
+}
+
+function secureJob(eventId:string, userId:number|null, message:Letter, expiresAt:number, publicSubject='') {
+  if(syntheticRecipient(message.to)) return
   check(key,503,'Güvenli posta ayarları eksik.')
   const iv = randomBytes(12)
   const cipher = createCipheriv('aes-256-gcm',key,iv)
@@ -40,16 +48,27 @@ function secureJob(eventId:string, userId:number|null, message:Letter, expiresAt
   const encrypted = Buffer.concat([iv,cipher.update(JSON.stringify(message)),cipher.final(),cipher.getAuthTag()])
   const now=Date.now()
   run(`INSERT INTO mail_outbox(event_id,user_id,subject,body,private,created_at,next_at,expires_at)
-       VALUES(?,?,'',?,1,?,?,?)`,eventId,userId,encrypted.toString('base64'),now,now,expiresAt)
+       VALUES(?,?,?,?,1,?,?,?)`,eventId,userId,publicSubject,encrypted.toString('base64'),now,now,expiresAt)
 }
 
 export function queueSecret(eventId:string, userId:number, subject:string, body:string, expiresAt=Date.now()+1_800_000) {
   const account=one<{email:string}>('SELECT email FROM users WHERE id=? AND active=1',userId)
   if (account) tx(()=>{
     // The authentication service issues a single current link per person.
-    run('DELETE FROM mail_outbox WHERE user_id=? AND private=1',userId)
+    run("DELETE FROM mail_outbox WHERE user_id=? AND private=1 AND subject=''",userId)
     secureJob(eventId,userId,{to:account.email,subject,text:body},expiresAt)
   })
+}
+
+export function cancelActivationMail(eventId:string,userId:number) {
+  run(`UPDATE mail_outbox SET body='', expires_at=min(expires_at,?)
+       WHERE event_id=? AND user_id=? AND private=1 AND subject<>'' AND status<>'sent'`,
+       Date.now(),eventId,userId)
+}
+
+export function queueActivationMail(eventId:string,userId:number,message:Letter,expiresAt:number) {
+  cancelActivationMail(eventId,userId)
+  secureJob(eventId,userId,message,expiresAt,message.subject)
 }
 
 export function queueVerification(eventId:string, email:string, subject:string, body:string, expiresAt=Date.now()+1_800_000) {
@@ -72,6 +91,7 @@ export function smtpConfigured() {
 }
 
 async function smtp(letter:Letter) {
+  check(!syntheticRecipient(letter.to),409,'Örnek hesaba e-posta gönderilemez.')
   check(smtpConfigured(),503,'Posta sunucusu ayarlanmadı.')
   const url = new URL(process.env.SMTP_URL!)
   const secure = url.protocol==='smtps:'
@@ -103,9 +123,9 @@ function claim(now:number) {
 
 export async function deliverMail(send:(letter:Letter)=>Promise<void>=smtp) {
   const now=Date.now()
-  run('DELETE FROM mail_outbox WHERE private=1 AND expires_at<=?',now)
-  run("UPDATE mail_outbox SET body='' WHERE private=0 AND expires_at<=? AND body<>''",now)
-  run('DELETE FROM mail_outbox WHERE private=0 AND created_at<?',now-180*86_400_000)
+  run("DELETE FROM mail_outbox WHERE private=1 AND subject='' AND expires_at<=?",now)
+  run("UPDATE mail_outbox SET body='' WHERE expires_at<=? AND body<>''",now)
+  run("DELETE FROM mail_outbox WHERE (private=0 OR subject<>'') AND created_at<?",now-180*86_400_000)
   async function processOne() {
     const job=claim(Date.now())
     if (!job) return false

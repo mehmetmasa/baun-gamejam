@@ -11,6 +11,7 @@ const criteria = z.array(z.object({name:label, weight:z.number().positive().max(
 export const ruleSchema = z.strictObject({
   criteria, classBonus:z.number().min(0).max(20), priorBonus:z.number().min(0).max(20),
   priorityYears:z.array(year).max(7).refine(rows => new Set(rows).size===rows.length),
+  requiredFields:z.array(z.enum(['github','portfolio','experience','tools','motivation'])).max(5).refine(unique).default([]),
   faculties:z.array(z.object({name:label,departments:z.array(label).min(1).max(80).refine(unique)}))
     .min(1).max(40).refine(rows => unique(rows.map(c => c.name)), 'Fakülte adlarını tekrarlamayın.'),
   fields:z.array(z.object({label,required:z.boolean()})).max(12)
@@ -19,7 +20,7 @@ export const ruleSchema = z.strictObject({
 export type Rules = z.infer<typeof ruleSchema>
 const defaults: Rules = {
   criteria:[{name:'Motivasyon',weight:40},{name:'Portfolyo',weight:35},{name:'Deneyim',weight:25}],
-  priorityYears:[2,3], classBonus:5, priorBonus:3,
+  priorityYears:[2,3], classBonus:5, priorBonus:3, requiredFields:[],
   faculties:[
     {name:'Mühendislik Fakültesi', departments:['Bilgisayar Mühendisliği','Elektrik-Elektronik Mühendisliği','Makine Mühendisliği','Endüstri Mühendisliği','İnşaat Mühendisliği']},
     {name:'Güzel Sanatlar Fakültesi', departments:['Grafik Sanatlar','Resim','Baskı Sanatları']},
@@ -31,7 +32,9 @@ const defaults: Rules = {
 const text = z.string().trim().max(1500).default('')
 export const track = z.enum(['programmer','designer'])
 export const statuses = ['sent','invited','accepted','waitlist','rejected','declined','expired'] as const
+export const submissionRevision = z.int().positive().default(1)
 export const applicationSchema = z.strictObject({
+  revision:submissionRevision,
   name:z.string().trim().min(3).max(100), student_no:z.string().regex(/^\d{6,15}$/, 'Öğrenci numaran 6–15 rakam olmalı.'),
   phone:z.string().min(10).max(16).regex(/^\+?\d{10,15}$/, 'Telefon numaranı kontrol et.'),
   faculty:label, department:label, year, gpa:z.number().min(0).max(4), track,
@@ -57,18 +60,6 @@ export function migrate(){
       data TEXT NOT NULL CHECK(json_valid(data)), updated_at INTEGER NOT NULL,
       PRIMARY KEY (event_id,user_id)
     ) STRICT;
-    CREATE TABLE IF NOT EXISTS applications (
-      id INTEGER PRIMARY KEY, event_id TEXT NOT NULL REFERENCES events(id), user_id INTEGER NOT NULL REFERENCES users(id),
-      name TEXT NOT NULL, student_no TEXT NOT NULL, phone TEXT NOT NULL, faculty TEXT NOT NULL, department TEXT NOT NULL,
-      year INTEGER NOT NULL CHECK(year BETWEEN 0 AND 6), gpa REAL NOT NULL CHECK(gpa BETWEEN 0 AND 4),
-      track TEXT NOT NULL CHECK(track IN ('programmer','designer')), transcript TEXT REFERENCES files(id) ON DELETE SET NULL,
-      github TEXT NOT NULL DEFAULT '', portfolio TEXT NOT NULL DEFAULT '', experience TEXT NOT NULL DEFAULT '',
-      tools TEXT NOT NULL DEFAULT '', motivation TEXT NOT NULL DEFAULT '', extras TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(extras)),
-      status TEXT NOT NULL DEFAULT 'sent' CHECK(status IN ('sent','invited','accepted','waitlist','rejected','declined','expired')),
-      reason TEXT NOT NULL DEFAULT '', verified INTEGER NOT NULL DEFAULT 0 CHECK(verified IN (0,1)),
-      submitted_at INTEGER NOT NULL, expires_at INTEGER,
-      UNIQUE(event_id,user_id), UNIQUE(event_id,student_no)
-    ) STRICT;
     CREATE INDEX IF NOT EXISTS applications_rank ON applications(event_id,status,track,submitted_at);
     CREATE INDEX IF NOT EXISTS applications_expiry ON applications(status,expires_at);
     CREATE INDEX IF NOT EXISTS applications_history ON applications(user_id,status);
@@ -84,7 +75,7 @@ export function migrate(){
 
 export function getRules(eventId:string): Rules {
   const row=one('SELECT rules FROM admission_rules WHERE event_id=?',eventId)
-  return row ? JSON.parse(row.rules) : defaults
+  return row ? {requiredFields:[],...JSON.parse(row.rules)} : defaults
 }
 export function updateRules(eventId:string, rules:Rules){
   const old=getRules(eventId)
@@ -102,7 +93,8 @@ export function saveEntry(eventId:string,userId:number,data:Entry,update:boolean
   const rules=getRules(eventId)
   check(rules.faculties.find(f=>f.name===data.faculty)?.departments.includes(data.department),
     400,'Fakülte ve bölümünü listeden seç.')
-  check(data.extras.length===rules.fields.length && rules.fields.every((f,i)=>!f.required || data.extras[i]),
+  check(rules.requiredFields.every(key=>data[key]) &&
+    data.extras.length===rules.fields.length && rules.fields.every((f,i)=>!f.required || data.extras[i]),
     400,'Başvuru alanlarını kontrol edip zorunlu soruları yanıtla.')
   const previous=one<Candidate>('SELECT * FROM applications WHERE event_id=? AND user_id=?',eventId,userId)
   if(update) check(previous?.status==='sent',409,'Yalnızca incelemedeki başvurunu güncelleyebilirsin.')
@@ -112,9 +104,10 @@ export function saveEntry(eventId:string,userId:number,data:Entry,update:boolean
   const values=[data.name,data.student_no,data.phone,data.faculty,data.department,data.year,data.gpa,data.track,
     data.transcript,data.github,data.portfolio,data.experience,data.tools,data.motivation,JSON.stringify(data.extras)]
   if(previous){
+    check(previous.revision===data.revision,409,'Başvurun başka bir oturumda değişti. Güncel bilgileri yeniden aç.')
     // Verification and reviews concern the previous version of the transcript and answers.
     run(`UPDATE applications SET name=?,student_no=?,phone=?,faculty=?,department=?,year=?,gpa=?,track=?,transcript=?,
-      github=?,portfolio=?,experience=?,tools=?,motivation=?,extras=?,verified=0 WHERE id=?`,...values,previous.id)
+      github=?,portfolio=?,experience=?,tools=?,motivation=?,extras=?,verified=0,revision=revision+1 WHERE id=?`,...values,previous.id)
     run('DELETE FROM admission_reviews WHERE application_id=?',previous.id)
     return previous.id
   }
@@ -126,6 +119,9 @@ export function saveEntry(eventId:string,userId:number,data:Entry,update:boolean
   return created.lastInsertRowid
 }
 
+// Use the same current authorization for manual decisions, ranking and promotion.
+export const candidateAccess=`(u.active AND u.verified AND EXISTS(SELECT 1 FROM roles candidate
+  WHERE candidate.event_id=a.event_id AND candidate.user_id=a.user_id AND candidate.role='aday')) AS candidate_access`
 const rankFilter=z.object({
   status:z.union([z.enum(statuses),z.literal('')]).optional(),
   track:z.union([track,z.literal('')]).optional(),search:z.string().trim().max(120).optional(),
@@ -149,7 +145,7 @@ export function ranked(eventId:string,reviewer:number,query:unknown,paginate=tru
   const order=filter.sort==='recent' ? 'submitted_at DESC,id DESC' : 'score DESC,submitted_at ASC,id'
   const rows=all(`
     WITH base AS (
-      SELECT a.*,u.email,u.active,
+      SELECT a.*,u.email,u.active,${candidateAccess},
         EXISTS(SELECT 1 FROM applications prev JOIN events e ON e.id=prev.event_id
           WHERE (prev.user_id=a.user_id OR prev.student_no=a.student_no) AND prev.status='rejected'
             AND substr(e.start,1,4)<substr(current.start,1,4)) AS prior,
@@ -167,7 +163,7 @@ export function ranked(eventId:string,reviewer:number,query:unknown,paginate=tru
     total,page,limit,rules,
     rows:rows.map(({ratings,note,avg_rating,...row})=>({
       ...row,prior:!!row.prior,extras:JSON.parse(row.extras),review:ratings ? {ratings:JSON.parse(ratings),note} : null
-    })) as (Ranked & {active:number})[]
+    })) as (Ranked & {active:number;candidate_access:number})[]
   }
 }
 

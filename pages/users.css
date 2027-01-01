@@ -50,5 +50,8 @@
   .us-editor .between>:is(.btn,.arrow) {flex:1 1 155px}
 }
 @media (max-width:390px) {
-  .us-choices>div {grid-template-columns:minmax(0,1fr); gap:5px}
+  .us-editor {gap:12px}
+  .us-choices>div {gap:6px}
+  .us-choices label {padding:6px; gap:6px; line-height:1.25}
+  .us-editor .between>:is(.btn,.arrow) {flex-basis:100%}
 }

@@ -2,6 +2,7 @@ import {api,session} from '../client.js'
 import {banner,dialog,esc,icon,refresh,toast} from '../core.js'
 import {boat,coverLayout} from '../brand.js'
 import {eventDates} from './archive.js'
+import {brandAccent,validAccent} from './event-accent.js'
 
 const states = {draft:'Taslak',published:'Yayında',archived:'Arşivde'}
 const phases = {application:'Başvuru',camp:'Eğitim',jam:'Game Jam',results:'Sonuçlar'}
@@ -190,8 +191,17 @@ export function render(route) {
           ${select('Alt bölüm arka planı','background',scenes,c.background)}
         </div>
         ${select('Ana sayfa düzeni','layout',layouts,c.layout)}
-        <p class="muted fine">Tüm etkinliklerde Jam Adası’nın renk paleti kullanılır.</p>
-        <p class="muted fine">Etkileşimli harita için hem kapakta hem düzende Ada haritası seç. İki kelimelik bir ad kullan. Her kelime en fazla 8, konum en fazla 31 karakter olmalı. Diğer durumlarda görsel kapak kullanılır.</p>`)}
+        <p class="muted fine">Etkileşimli harita için hem kapakta hem düzende Ada haritası seç. İki kelimelik bir ad kullan. Her kelime en fazla 8, konum en fazla 31 karakter olmalı. Diğer durumlarda görsel kapak kullanılır.</p>
+        <div class="field ev-accent">
+          <label for="ev-color-code">Vurgu rengi</label>
+          <div class="ev-accent-controls">
+            <input type="color" name="color" value="${esc(c.color)}" aria-label="Vurgu rengi seç" aria-describedby="ev-color-hint">
+            <input id="ev-color-code" type="text" value="${esc(c.color.toUpperCase())}" maxlength="7" required
+              autocomplete="off" spellcheck="false" aria-describedby="ev-color-hint">
+            <button type="button" class="arrow" data-ev-reset-color>${icon('rotate-ccw',16)} Sarıya dön</button>
+          </div>
+          <p class="muted fine" id="ev-color-hint" role="status"></p>
+        </div>`)}
       ${group('Ek sorular ve cevaplar','circle-help',`
         <p class="muted fine">Bu etkinliğin SSS sayfasına en fazla 25 soru ekleyebilirsin.</p>
         <div data-ev-questions class="stack">${c.faq.map(faqRow).join('')}</div>
@@ -253,6 +263,7 @@ function values(form,entry) {
   }
   config.faq=data.getAll('question').map((question,index)=>({question,answer:data.getAll('answer')[index]}))
   config.countdown=data.has('countdown')
+  config.customColor=config.color!==brandAccent
   return {name,place,deadline,start,end,phase,state,config,revision:entry.revision}
 }
 function confirmState(state) {
@@ -277,11 +288,26 @@ export function mount(root,route) {
   if(!form)return
   const entry=current
   const preview=form.querySelector('.ev-poster')
+  const picker=form.elements.color
+  const code=form.querySelector('#ev-color-code')
+  const hint=form.querySelector('#ev-color-hint')
+  const resetColor=form.querySelector('[data-ev-reset-color]')
   const questions=form.querySelector('[data-ev-questions]')
   const add=form.querySelector('[data-ev-add]')
   function draw(dirty=true) {
     const body=values(form,entry)
     preview.innerHTML=poster(body,body.config)
+    const color=body.config.color
+    const error=!/^#[a-f0-9]{6}$/i.test(code.value) ? 'Altı haneli bir renk kodu gir. Örneğin #FFD05B.' :
+      !validAccent(color) ? 'Lacivert yazıların okunabilmesi için daha açık bir renk seç.' : ''
+    code.setCustomValidity(error)
+    code.setAttribute('aria-invalid',String(!!error))
+    hint.classList.toggle('ev-error-text',!!error)
+    const message=error || (body.config.customColor ? 'Bu renk yalnızca bu kampın düğmelerine ve vurgularına uygulanır.' :
+      'Jam Adası sarısı tüm kamp ve arşivlerde varsayılan renktir.')
+    if(hint.textContent!==message)hint.textContent=message
+    resetColor.disabled=!error && !body.config.customColor
+    preview.style.setProperty('--sun',error ? entry.config.color : color)
     add.disabled=questions.children.length>=25
     if(dirty)form.querySelector('[data-ev-state]').textContent='Kaydedilmemiş değişiklikler'
   }
@@ -298,7 +324,17 @@ export function mount(root,route) {
     draw()
     add.focus()
   }
-  form.oninput=()=>draw()
+  form.oninput=event=>{
+    if(event.target===picker)code.value=picker.value.toUpperCase()
+    if(event.target===code && /^#[a-f0-9]{6}$/i.test(code.value))picker.value=code.value
+    draw()
+  }
+  resetColor.onclick=()=>{
+    picker.value=brandAccent
+    code.value=brandAccent.toUpperCase()
+    draw()
+    code.focus()
+  }
   draw(false)
   form.onsubmit=async ev=>{
     ev.preventDefault()

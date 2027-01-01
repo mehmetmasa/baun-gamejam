@@ -26,21 +26,22 @@ button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #087
 #order{font-variant-numeric:tabular-nums;font-weight:700}
 main{padding-bottom:36px}
 #info{font-size:14px;color:#506376}
-section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
-section.mobile{grid-template-columns:repeat(2,minmax(0,390px));justify-content:center}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,var(--shot-width,1fr)));gap:20px;align-items:start;justify-content:center}
+#issues{padding:14px 18px 14px 36px;background:#ffeade;border-left:4px solid #ad482b;border-radius:4px;overflow-wrap:anywhere}
+#issues:empty{display:none}
 h2{font-size:17px;margin:12px 0}
 img{display:block;width:100%;border-radius:8px;box-shadow:0 6px 26px #12395514}
 a{display:block;cursor:zoom-in}
-@media(max-width:780px){section,section.mobile{grid-template-columns:1fr}label:first-child{flex:1 0 100%;min-width:0}label{min-width:0}nav{gap:10px}.pick{gap:6px}select,button{padding-inline:10px}header{padding:20px 0}}
+@media(max-width:780px){section{grid-template-columns:minmax(0,var(--shot-width,1fr))}label:first-child{flex:1 0 100%;min-width:0}label{min-width:0}nav{gap:10px}.pick{gap:6px}select,button{padding-inline:10px}header{padding:20px 0}}
 </style>
 <header><div class="inner"><strong>BAÜN · Oyun Geliştirme Kampı</strong><h1>Jam Adası arayüz incelemesi</h1>
 <p id="summary"></p></div></header>
 <nav aria-label="Ekran seçimi">
 <label>Sayfa ve kullanıcı rolü<select id="view"></select></label>
-<label>Ekran genişliği<select id="width"><option value="1466">Masaüstü · 1466 px</option><option value="390">Mobil · 390 px</option></select></label>
+<label>Ekran genişliği<select id="width"></select></label>
 <div class="pick"><button id="prev" aria-label="Önceki görünüm">←</button><span id="order"></span><button id="next" aria-label="Sonraki görünüm">→</button></div>
 </nav>
-<main><p id="info" role="status"></p><section>
+<main><p id="info" role="status"></p><ul id="issues"></ul><section>
 <div><h2>Açık tema</h2><a target="_blank" rel="noopener"><img alt=""></a></div>
 <div><h2>Koyu tema</h2><a target="_blank" rel="noopener"><img alt=""></a></div>
 </section></main>
@@ -51,10 +52,13 @@ const get=id=>document.getElementById(id)
 const select=get('view'),size=get('width')
 const count=audit.reduce((n,entry)=>n+entry.views.length,0)
 const captures=audit.reduce((n,entry)=>n+entry.views.filter(v=>v.file).length,0)
+const widths=[...new Set(audit.flatMap(row=>row.views.filter(v=>v.file).map(v=>v.width)))].sort((a,b)=>b-a)
+for(const width of widths)size.add(new Option((width>900?'Masaüstü':width>600?'Tablet':'Mobil')+' · '+width+' px',width))
 get('summary').textContent=audit.length+' sayfa ve durum · '+count+' görünüm kontrolü · '+captures+' ekran görüntüsü · '+errors.length+' uyarı'
 for(const [i,row] of audit.entries()){
   const name=row.route?'  /'+row.route:'  /'
-  select.add(new Option(row.label+' · '+row.title+' ('+row.event+')'+name,i))
+  const issue=row.views.some(v=>v.issues.length)?'⚠ ':''
+  select.add(new Option(issue+row.label+' · '+row.title+' ('+row.event+')'+name,i))
 }
 function render(){
   const i=select.selectedIndex
@@ -62,8 +66,16 @@ function render(){
   get('order').textContent=(i+1)+' / '+audit.length
   get('prev').disabled=!i
   get('next').disabled=i===audit.length-1
-  get('info').textContent=row.title+' · '+row.label+' · Tam boy görmek için görüntüye tıklayın.'
-  document.querySelector('section').classList.toggle('mobile',w===390)
+  const selected=row.views.filter(view=>view.width===w)
+  const samples=selected.reduce((sum,v)=>sum+v.textSamples,0)
+  get('info').textContent=row.title+' · '+row.label+' · '+samples+' metin kontrastı ölçümü · Tam boy görmek için görüntüye tıklayın.'
+  get('issues').replaceChildren()
+  for(const view of selected)for(const issue of view.issues){
+    const li=document.createElement('li')
+    li.textContent=(view.mode==='dark'?'Koyu':'Açık')+' · '+issue
+    get('issues').append(li)
+  }
+  document.querySelector('section').style.setProperty('--shot-width',w+'px')
   document.querySelectorAll('main a').forEach((a,k)=>{
     const file=row.views.find(v=>v.width===w&&v.mode===(k?'dark':'light')).file
     a.href=file
@@ -72,12 +84,17 @@ function render(){
   })
   history.replaceState(null,'','#'+row.key+'-'+w)
 }
-const initial=audit.findIndex(row=>location.hash==='#'+row.key+'-390'||location.hash==='#'+row.key+'-1466')
+const initial=audit.findIndex(row=>widths.some(w=>location.hash==='#'+row.key+'-'+w))
 select.selectedIndex=Math.max(initial,0)
-if(location.hash.endsWith('-390'))size.value='390'
+if(initial!==-1)size.value=location.hash.split('-').pop()
 select.onchange=size.onchange=render
 get('prev').onclick=()=>{select.selectedIndex--;render()}
 get('next').onclick=()=>{select.selectedIndex++;render()}
-render()
+if(audit.length)render()
+else{
+  get('info').textContent='Görüntü alınamadı. Denetim günlüğünü inceleyin.'
+  document.querySelector('section').hidden=true
+  get('prev').disabled=get('next').disabled=true
+}
 </script>
 </html>

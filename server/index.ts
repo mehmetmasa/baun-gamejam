@@ -1,3 +1,4 @@
+import {publicOrigin} from './environment.ts'
 import {app} from './app.ts'
 import {db,production,demo} from './base.ts'
 import {bootstrapAdmin} from './auth.ts'
@@ -8,12 +9,13 @@ import {purgeOrphans} from './files.ts'
 
 const host=process.env.HOST||'127.0.0.1'
 const port=Number(process.env.PORT||4173)
-if(production && (!process.env.PUBLIC_URL?.startsWith('https://') || (process.env.MAIL_SECRET?.length||0)<32)) {
-  throw new Error('PUBLIC_URL (HTTPS) ve en az 32 karakterli MAIL_SECRET gerekli.')
+const origin=publicOrigin(process.env.PUBLIC_URL)
+if(production && ((process.env.MAIL_SECRET?.length||0)<32 || !process.env.STUDENT_DOMAINS?.trim())) {
+  throw new Error('STUDENT_DOMAINS ve en az 32 karakterli MAIL_SECRET gerekli.')
 }
 if(!demo) await bootstrapAdmin()
 
-const server=app.listen(port,host,()=>console.log('Jam Adası · '+(process.env.PUBLIC_URL||'http://'+host+':'+port)))
+const server=app.listen(port,host,()=>console.log('Jam Adası · '+(origin||'http://'+host+':'+port)))
 function schedule(task:()=>unknown,interval:number) {
   let busy=false
   async function execute() {

@@ -104,11 +104,33 @@ test('Tekrarlı beğeniler sayıyı şişirmez, yorumlar bildirilip denetlenebil
   await author.post(path + '/report').send({ reason, commentId: body.id }).expect(200)
   const queue: Card[] = (await manager.get(album + '/review').expect(200)).body.posts
   assert.ok(queue.find(p => p.id === id)?.reports.some(r => r.reason === reason))
+  const flagged = (await manager.get(album+'/review?status=reported&page=7').expect(200)).body
+  assert.equal(flagged.page,1)
+  assert.equal(flagged.counts.reported,1)
+  assert.deepEqual(flagged.posts.map((p:Card)=>p.id),[id])
+  await manager.get(album+'/review?status=other').expect(422)
   assert.ok(!(await request(app).get(path).expect(200)).text.includes(reason))
   await manager.post(remove).send({}).expect(200)
   const after = await reader.get(path).expect(200)
   assert.deepEqual(after.body.comments, [])
   assert.equal(after.body.post.commentCount, 0)
+  assert.equal((await manager.get(album+'/review?status=reported').expect(200)).body.total,0)
+})
+
+test('Beğenilenler ve moderasyon filtresi son geçerli sayfayı açar',async()=>{
+  const author=await as(1), viewer=await as(3), manager=await as(8)
+  const id=await submit(author)
+  assert.ok(includes((await manager.get(album+'/review?status=pending').expect(200)).body.posts,id))
+  await review(manager,id)
+  assert.ok(!includes((await manager.get(album+'/review?status=pending').expect(200)).body.posts,id))
+  await viewer.post(album+'/'+id+'/like').send({liked:true}).expect(200)
+  const liked=(await viewer.get(album+'?liked=1&page=2').expect(200)).body
+  assert.equal(liked.page,1)
+  assert.ok(includes(liked.posts,id))
+  await viewer.post(album+'/'+id+'/like').send({liked:false}).expect(200)
+  const empty=(await viewer.get(album+'?liked=1&page=2').expect(200)).body
+  assert.equal(empty.page,1)
+  assert.equal(empty.total,0)
 })
 
 test('Canlı duvarda özel içerik ve kişi etiketi yoktur, arşiv seçimi başka etkinliğe yazma yetkisi vermez', async () => {

@@ -100,7 +100,7 @@ test('Yayın saati geçince yalnızca yayımlanan oyunların sonuçları ve kend
   assert.notEqual(archive.awards[0].submission_id,archive.awards[1].submission_id)
 })
 
-test('Eşitlikte seçili ölçüt ve sonra teslim saati belirleyicidir, özel teslim sıralamaya girmez',()=>{
+test('Eşitlikte seçili ölçüt ve sonra teslim saati belirleyicidir, özel teslim sıralamaya girmez',async()=>{
   run(`INSERT INTO events SELECT 'tie',name,start,end,deadline,place,state,phase,config FROM events WHERE id='2026'`)
   const policy={...juryPolicy('tie'),tie:1}
   run("INSERT INTO game_policies VALUES('tie',?)",JSON.stringify(policy))
@@ -118,4 +118,10 @@ test('Eşitlikte seçili ölçüt ve sonra teslim saati belirleyicidir, özel te
   assert.deepEqual(results.ranking.map(r=>r.title),['C','B','A'])
   assert.equal(results.awards[0].title,'C')
   assert.equal(results.awards.some(a=>a.name==='Halkın favorisi'),false)
+  run("INSERT INTO roles(event_id,user_id,role) VALUES('tie',7,'juri')")
+  const report=(await (await as(9,'tie')).get('/api/jury/manage').expect(200)).body
+  assert.deepEqual(report.ranking,results.ranking)
+  assert.deepEqual(report.awards,results.awards)
+  assert.equal(report.expected,4)
+  assert.equal(report.reviewed,4)
 })

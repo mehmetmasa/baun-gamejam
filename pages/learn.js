@@ -94,25 +94,55 @@ function attendance(l,code) {
     </div>${progress(l?.id??0)}</div>`)
 }
 
+const formats={
+  auto:['Otomatik','Ders notları','Not yaz, bağlantı ver veya dosya ekle. PDF ve TXT için sınır 10 MB, MP4 ve WebM için 40 MB.','.pdf,.txt,.mp4,.webm'],
+  note:['Ders notu','Ders notları','Metin yazabilir veya notlarına dosya ve bağlantı ekleyebilirsin.','.pdf,.txt,.mp4,.webm'],
+  slides:['Sunum','Sunum açıklaması','Sunumu PDF olarak yükle veya HTTPS bağlantısını ekle. Dosya sınırı 10 MB.','.pdf'],
+  pdf:['PDF','Belge açıklaması','PDF dosyası veya HTTPS bağlantısı ekle. Dosya sınırı 10 MB.','.pdf'],
+  source:['Kaynak kodu','Kaynak kodu','Kodu yapıştır, TXT dosyası yükle veya kod deposunun bağlantısını paylaş. Dosya sınırı 10 MB.','.txt'],
+  video:['Video','Video açıklaması','MP4, WebM veya video bağlantısı ekle. Dosya sınırı 40 MB.','.mp4,.webm'],
+  link:['Bağlantı','Açıklama','Kaynağın HTTPS adresini gir.','']
+}
+function configureMaterial(form) {
+  const kind=form.elements.kind.value
+  const [,label,hint,accept]=formats[kind]
+  form.querySelector('[data-body-label]').textContent=label
+  form.querySelector('[data-material-help]').textContent=hint
+  form.elements.body.classList.toggle('lr-source',kind==='source')
+  form.elements.body.spellcheck=kind!=='source'
+  form.elements.url.required=kind==='link'
+  const file=form.elements.file
+  file.closest('label').hidden=!accept
+  file.disabled=!accept
+  file.accept=accept
+  if(file.files.length&&!accept.split(',').some(ext=>ext&&file.files[0].name.toLowerCase().endsWith(ext))){
+    file.value=''
+    form.querySelector('[data-filename]').textContent='Dosya seç'
+  }
+}
 function materials(teaching) {
   return `<div class="lr-entries">${teaching&&writable()?`<form class="lr-form" data-action="material">
     <h3>Materyal paylaş</h3>
-    <label class="field">Başlık<input required minlength="2" maxlength="120" name="title"></label>
-    <label class="field">Ders notları<textarea name="body" maxlength="8000" rows="4"></textarea></label>
-    <label class="field">Kaynak veya video bağlantısı<input type="url" pattern="https://.+" title="https:// ile başlayan bir adres gir." name="url" maxlength="1500" placeholder="https://"></label>
+    <div class="lr-material-head">
+      <label class="field">Materyal türü<select name="kind">${Object.entries(formats).map(([id,[label]])=>`<option value="${id}">${label}</option>`).join('')}</select></label>
+      <label class="field">Başlık<input required minlength="2" maxlength="120" name="title"></label>
+    </div>
+    <p class="fine muted" data-material-help aria-live="polite">${formats.auto[2]}</p>
+    <label class="field"><span data-body-label>Ders notları</span><textarea name="body" maxlength="8000" rows="4"></textarea></label>
+    <label class="field">Bağlantı<input type="url" pattern="https://.+" title="https:// ile başlayan bir adres gir." name="url" maxlength="1500" placeholder="https://"></label>
     <label class="field">Dosya<span class="lr-upload">${icon('file-up',21)}
       <input type="file" name="file" accept=".pdf,.txt,.mp4,.webm" aria-label="Dosya seç">
       <span data-filename>Dosya seç</span></span></label>
-    <p class="fine muted">En az bir not, bağlantı veya dosya ekle. PDF sunumları ve TXT kaynak kodları için sınır 10 MB, MP4 ve WebM videolar için 40 MB.</p>
     <progress max="100" value="0" aria-label="Dosya yükleme durumu" hidden></progress>${formError}
     <button class="btn">Paylaş ${icon('upload',17)}</button>
   </form>`:''}
-  ${detail.materials.map(m=>`<article><p class="fine">${esc(m.name)} · ${clock(m.createdAt)}</p>
-    <h3>${esc(m.title)}</h3>${m.body?`<p>${esc(m.body)}</p>`:''}
+  ${detail.materials.map(m=>`<article><p class="fine">${formats[m.kind][0]} · ${esc(m.name)} · ${clock(m.createdAt)}</p>
+    <h3>${esc(m.title)}</h3>${m.body?m.kind==='source'?`<pre class="lr-source"><code>${esc(m.body)}</code></pre>`:`<p>${esc(m.body)}</p>`:''}
+    ${m.fileId&&m.mime?.startsWith('video/')?`<video controls preload="none" playsinline aria-label="${esc(m.title)}" src="${esc(download(m.fileId))}"></video>`:''}
     <div class="row">
       ${m.url?`<a class="arrow" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">Kaynağı aç ${icon('external-link',17)}</a>`:''}
-      ${m.fileId?`<a class="arrow" href="${esc(download(m.fileId))}">Dosyayı indir ${icon('download',17)}</a>`:''}
-      ${m.body?`<button class="arrow" data-notes="${m.id}">Notları indir ${icon('download',17)}</button>`:''}
+      ${m.fileId?`<a class="arrow" download href="${esc(download(m.fileId))}">Dosyayı indir ${icon('download',17)}</a>`:''}
+      ${m.body?`<button class="arrow" data-notes="${m.id}">${m.kind==='source'?'Kodu indir':'Notları indir'} ${icon('download',17)}</button>`:''}
     </div></article>`).join('')||'<article><p>Henüz materyal paylaşılmadı.</p></article>'}
   </div>`
 }
@@ -283,8 +313,15 @@ async function sendForm(form,l) {
     const fields={body:raw.body.trim()}
     if(action==='material'){
       fields.title=raw.title.trim()
+      if(raw.kind!=='auto')fields.kind=raw.kind
+      if(raw.kind==='source'&&fields.body)fields.body=raw.body
       if(raw.url.trim())fields.url=raw.url.trim()
+      if(['slides','pdf','video'].includes(raw.kind)&&!fields.url&&!raw.file?.name)throw new Error('Bu materyal için bir bağlantı veya dosya ekle.')
       if(raw.file?.name) {
+        const accept=form.elements.file.accept.split(',')
+        if(!accept.some(ext=>raw.file.name.toLowerCase().endsWith(ext)))throw new Error('Materyal türüne uygun bir dosya seç.')
+        const limit=/\.(mp4|webm)$/i.test(raw.file.name)?40:10
+        if(raw.file.size>limit*1024**2)throw new Error(`Dosya en fazla ${limit} MB olabilir.`)
         const bar=form.querySelector('progress')
         bar.hidden=false
         fields.fileId=await upload(raw.file,'material',n=>{bar.value=n})
@@ -321,6 +358,7 @@ export function mount(root,route,parts) {
   }
   const timer=window.setInterval(tick,1000)
   host.addEventListener('change',({target})=>{
+    if(target.matches('[data-action=material] [name=kind]'))configureMaterial(target.form)
     if(target.matches('.lr-upload input'))target.parentElement.querySelector('[data-filename]').textContent=target.files[0]?.name||'Dosya seç'
   })
   host.addEventListener('click',async e=>{
@@ -337,7 +375,8 @@ export function mount(root,route,parts) {
     }else if('calendar' in d)calendar(l)
     else if('notes' in d){
       const m=detail.materials.find(m=>m.id===Number(d.notes))
-      saveAs('ders-notu-'+m.id+'.txt',l.title+'\n'+m.title+'\n\n'+m.body)
+      if(m.kind==='source')saveAs('kaynak-kodu-'+m.id+'.txt',m.body)
+      else saveAs('ders-notu-'+m.id+'.txt',l.title+'\n'+m.title+'\n\n'+m.body)
     }else if('enlarge' in d){
       projection=dialog(l.title,`<div class="lr-projection">
         <img src="${esc(detail.qr.image)}" alt="Atölye yoklaması için QR kod">

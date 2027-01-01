@@ -263,7 +263,7 @@ function results() {
       <div class="between"><h2>Genel sıralama</h2></div>
       <table class="gm-ranking"><thead><tr><th>Oyun</th><th>Jüri puanı</th><th>Halk oyu</th></tr></thead>
       <tbody>${ranking.map((row,i)=>`<tr>
-        <th scope="row">${row.total===null?'':(i+1)+'. '}${link(gamePath(entry(row)),row.title)}<small>${esc(row.team)}</small></th>
+        <th scope="row">${link(gamePath(entry(row)),(row.total===null?'':(i+1)+'.\u00a0')+row.title)}<small>${esc(row.team)}</small></th>
         <td>${row.total===null?'Puan yok':num(row.total)}</td><td>${row.votes}</td>
       </tr>`).join('')}</tbody></table>
     </section>

@@ -73,6 +73,10 @@
 .op-logo img { width:100%;height:100%;object-fit:contain;border-radius:inherit }
 .op-archive { margin-bottom:22px }
 .op-note .arrow { margin-top:28px }
+.op-exports { display:flex;flex-wrap:wrap;gap:8px;margin-top:12px }
+.op-exports .btn.small { flex:auto;padding-inline:12px }
+.op-main .op-warning { color:var(--rust);font-weight:600 }
+.op-print { display:none }
 .op-stock { gap:clamp(28px,4.6vw,64px);align-items:start }
 .op-qty { min-width:47px;padding:8px;color:var(--ink);border-radius:8px;background:var(--sand);font:700 1.29rem var(--font-ui);text-align:center }
 .op-cafe .op-lines { margin-bottom:0 }
@@ -117,4 +121,17 @@
  .op-topic b { font-size:1.13rem }
  .op-area .op-index>a>svg { width:16px }
  .op-index .op-stamp { width:60px }
+}
+@media print{
+ body:has(.op-print){background:white!important;color:#123955!important}
+ body:has(.op-print) #page>:not(.op-area),body:has(.op-print) .op-area>:not(.op-print){display:none!important}
+ .op-area:has(.op-print){width:100%;padding:0}
+ .op-print{display:block;font-size:10pt;overflow-wrap:anywhere}
+ .op-print h1{font-size:19pt;margin-bottom:5pt}
+ .op-print table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+ .op-print caption{text-align:left;font-size:13pt;font-weight:700;margin:14pt 0 4pt;break-after:avoid}
+ .op-print tr{break-inside:avoid}
+ .op-print th,.op-print td{padding:5pt 6pt;border-bottom:1px solid #c7cdd5;vertical-align:top;text-align:left}
+ .op-print th{background:#eff1f4;print-color-adjust:exact}
+ .op-print .op-number,.op-print table:has(.op-number) th:last-child{text-align:right;white-space:nowrap}
 }

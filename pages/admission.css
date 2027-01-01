@@ -24,6 +24,9 @@
 .ar-note .ico{margin-top:3px}
 .ar-error{font-weight:650;color:var(--rust)}
 .ar-check{display:flex;align-items:center;gap:10px;font-weight:600;min-height:42px}
+.ar-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));column-gap:20px;row-gap:4px}
+.ar-options .ar-check{cursor:pointer;min-height:var(--tap)}
+.ar-options input{flex-shrink:0}
 .ar-record.ada-modal{width:min(720px,92%)}
 .ar-facts{display:grid;grid-template-columns:minmax(84px,27%) minmax(0,1fr);gap:8px 18px;font-size:var(--label)}
 .ar-facts dt{color:var(--muted)}

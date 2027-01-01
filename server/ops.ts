@@ -48,6 +48,7 @@ const schemas = {
   tasks:z.strictObject({...identity,date:z.iso.date(),person:key,done:z.boolean()})
 }
 const removal = z.strictObject({id:key,version:key})
+const allocation = removal.extend({qty:quantity,team_id:key.nullable(),location:text(90)})
 const tables = {budget:'budget_items',inventory:'ops_inventory',meals:'ops_meals',tasks:'ops_tasks',sponsors:'sponsors'} as const
 type Collection = keyof typeof tables
 
@@ -58,6 +59,33 @@ function currentRow(req:Request,collection:Collection,id:number,version:number) 
   return row
 }
 
+function validateTeam(eventId:string, teamId:number|null) {
+  if(teamId!==null) check(one('SELECT id FROM teams WHERE id=? AND event_id=? AND active=1',teamId,eventId),
+    400,'Etkinliğe ait aktif bir takım seç.')
+}
+
+// Split a stock record under the same lock as its version and quantity checks.
+// Each resulting row represents physical units in exactly one location.
+function allocate(req:Request) {
+  const {id,version,qty,location,team_id}=allocation.parse(req.body)
+  const item=currentRow(req,'inventory',id,version)
+  check(item.kind==='equipment',400,'Çalışma alanını bir bütün olarak düzenle.')
+  validateTeam(req.eventId,team_id)
+  check(team_id!==item.team_id,400,'Farklı bir takım veya ortak stok seç.')
+  check(qty<=item.qty,409,'Stoktaki adetten fazla ekipman ayrılamaz.')
+  let destination=id
+  if(qty===item.qty) {
+    run('UPDATE ops_inventory SET team_id=?,location=?,version=version+1 WHERE id=? AND event_id=?',
+      team_id,location,id,req.eventId)
+  } else {
+    run('UPDATE ops_inventory SET qty=qty-?,version=version+1 WHERE id=? AND event_id=?',qty,id,req.eventId)
+    destination=run(`INSERT INTO ops_inventory (event_id,name,kind,qty,location,team_id)
+      VALUES (?,?,'equipment',?,?,?)`,req.eventId,item.name,qty,location,team_id).lastInsertRowid
+  }
+  audit(req,'ops.inventory.assign',JSON.stringify({id,destination,qty,from:item.team_id,to:team_id}))
+  return {id:destination,version:destination===id?version+1:1,remaining:item.qty-qty}
+}
+
 function save(req:Request, collection:Collection) {
   const eventId = req.eventId
   const row = schemas[collection].parse(req.body)
@@ -66,18 +94,15 @@ function save(req:Request, collection:Collection) {
   const previous = id ? currentRow(req,collection,id,version!) : undefined
   if ('cash' in row) {
     check(row.cash>0 || row.in_kind,400,'Nakdi destek tutarı veya ayni destek açıklaması ekle.')
-    check(!one('SELECT id FROM sponsors WHERE event_id=? AND name=? COLLATE NOCASE AND id<>?',
+    check(!one('SELECT id FROM sponsors WHERE event_id=? AND ops_name(name)=ops_name(?) AND id<>?',
       eventId,row.name,id??0),409,'Bu sponsor kayıtlı. Desteği mevcut kayıttan güncelle.')
     if (row.logo && row.logo!==previous?.logo) assertFile(req,row.logo,'sponsor')
   }
   if ('team_id' in row) {
-    if (row.team_id!==null) {
-      check(one('SELECT id FROM teams WHERE id=? AND event_id=? AND active=1',row.team_id,eventId),
-        400,'Etkinliğe ait aktif bir takım seç.')
-    }
+    validateTeam(eventId,row.team_id)
     if (row.kind==='workspace') {
       check(!one(`SELECT id FROM ops_inventory WHERE event_id=? AND kind='workspace'
-        AND location=? COLLATE NOCASE AND name=? COLLATE NOCASE AND id<>?`,eventId,row.location,row.name,id??0),
+        AND ops_name(location)=ops_name(?) AND ops_name(name)=ops_name(?) AND id<>?`,eventId,row.location,row.name,id??0),
         409,'Bu çalışma alanı kayıtlı. Tahsisi mevcut kayıttan güncelle.')
     }
   }
@@ -110,6 +135,9 @@ function save(req:Request, collection:Collection) {
 }
 
 export function install(router:Router) {
+  // SQLite NOCASE alone only matches ASCII. Keep its I/i equivalence, too.
+  db.function('ops_name',{deterministic:true},value=>
+    String(value).normalize('NFC').toLocaleLowerCase('tr-TR').replaceAll('ı','i').replace(/\s+/gu,' ').trim())
   db.exec(`
     CREATE TABLE IF NOT EXISTS sponsors(
       id INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT NOT NULL REFERENCES events(id),
@@ -160,9 +188,15 @@ export function install(router:Router) {
       sponsors:all('SELECT * FROM sponsors WHERE event_id=? ORDER BY name',id),
       organizers:all(`SELECT u.id,u.name FROM users u JOIN roles r ON r.user_id=u.id
         WHERE r.event_id=? AND r.role='organizator' AND u.active=1 ORDER BY u.name`,id),
-      teams:all('SELECT id,name FROM teams WHERE event_id=? AND active=1 ORDER BY name',id),
+      teams:all(`SELECT t.id,t.name,COUNT(m.user_id) AS size FROM teams t
+        LEFT JOIN team_members m ON m.team_id=t.id AND m.event_id=t.event_id
+        WHERE t.event_id=? AND t.active=1 GROUP BY t.id ORDER BY t.name`,id),
       totals:budgetTotals(id)
     })
+  })
+  router.post('/ops/inventory/assign',(req,res)=>{
+    requireRole(req,'organizator')
+    res.json(tx(()=>allocate(req)))
   })
   for (const collection of Object.keys(tables) as Collection[]) {
     router.post('/ops/'+collection,(req,res)=>{

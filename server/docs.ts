@@ -3,7 +3,7 @@ import type { Router } from 'express'
 import { z } from 'zod'
 import { all, audit, check, db, event, notify, one, requireRole, run, tx, type EventRow } from './base.ts'
 import { attendanceSummaries } from './learn.ts'
-import { publicResults } from './games.ts'
+import { juryProgress, publicResults } from './games.ts'
 import { certificatePdf } from './certificate-pdf.ts'
 
 const titles = {
@@ -21,21 +21,25 @@ const originals: Record<Kind, string> = {
   odul: 'Game Jam yarışmasında takımıyla birlikte bu ödüle layık görülmüştür.',
 }
 const template = z.string().trim().min(5).max(220).regex(/^[^\x00-\x1f\x7f]+$/u)
+const completion = z.int().min(1).max(100).default(100)
 const preference = z.object({
   minimum: z.number().int().min(0).max(100).nullable(),
+  instructorMinimum:completion, assistantMinimum:completion, juryMinimum:completion,
   automatic: z.boolean(),
   templates: z.object({katilimci:template, egitmen:template, yardimci:template, juri:template, odul:template}).strict(),
 }).strict()
-function preferences(id:string):z.infer<typeof preference> {
+type Preferences=z.infer<typeof preference>
+function preferences(id:string):Preferences {
   const row=one('SELECT * FROM certificate_settings WHERE event_id=?',id)
-  return row ? {minimum:row.minimum,automatic:!!row.automatic,templates:JSON.parse(row.templates)}
-    : {minimum:null,automatic:true,templates:originals}
+  return row ? {minimum:row.minimum,automatic:!!row.automatic,templates:JSON.parse(row.templates),
+    instructorMinimum:row.instructor_minimum,assistantMinimum:row.assistant_minimum,juryMinimum:row.jury_minimum}
+    : {minimum:null,automatic:true,templates:originals,instructorMinimum:100,assistantMinimum:100,juryMinimum:100}
 }
 
-function evaluate(id:string,minimum:number|null):Candidate[] {
+function evaluate(id:string,prefs:Preferences):Candidate[] {
   const results=publicResults(id)
   const participation=attendanceSummaries(id)
-  const judges=new Set(all('SELECT DISTINCT judge_id FROM game_reviews WHERE event_id=? AND final=1',id).map(r=>r.judge_id))
+  const judges=new Map(juryProgress(id).judges.map(j=>[j.id,j]))
   const instructors=all(`SELECT s.user_id,s.role,count(*) n,sum(l.finalized) done FROM lesson_staff s
       JOIN lessons l ON l.id=s.lesson_id WHERE l.event_id=? GROUP BY s.user_id,s.role`,id)
   const people=all<Target>(`SELECT u.id user_id,u.name,r.role,'' award
@@ -45,17 +49,24 @@ function evaluate(id:string,minimum:number|null):Candidate[] {
     const {user_id,role}=person
     if(role==='katilimci') {
       const s=participation.get(user_id)!
-      const required=minimum??s.threshold
+      const required=prefs.minimum??s.threshold
       const done=s.completed>s.excused && s.total===s.completed
       return {...person,eligible:done && s.rate>=required,
         detail:done?`Devam %${s.rate} · Alt sınır %${required}`:`${s.completed}/${s.total} yoklama kesinleşti`}
     }
     if(role==='juri') {
-      const reviewed=judges.has(user_id)
-      return {...person,eligible:!!reviewed && !!results, detail:!reviewed?'Onaylı puan bekleniyor':results?'Değerlendirme tamamlandı':'Sonuçlar bekleniyor'}
+      const judge=judges.get(user_id)
+      const done=judge?.done.length??0
+      const total=done+(judge?.pending.length??0)
+      // Only count games this judge may review. Compare without rounding.
+      const eligible=total>0 && done*100>=prefs.juryMinimum*total && !!results
+      return {...person,eligible,detail:!total?'Değerlendirilebilir oyun yok':
+        `${done}/${total} oyun puanlandı · Alt sınır %${prefs.juryMinimum}${results?'':' · Sonuçlar bekleniyor'}`}
     }
     const row=instructors.find(s=>s.user_id===user_id && s.role===role)??{n:0,done:0}
-    return {...person,eligible:row.n>0 && row.n===row.done,detail:`${row.done}/${row.n} atölye tamamlandı`}
+    const required=role==='egitmen'?prefs.instructorMinimum:prefs.assistantMinimum
+    return {...person,eligible:row.n>0 && row.done*100>=required*row.n,
+      detail:`${row.done}/${row.n} atölye tamamlandı · Alt sınır %${required}`}
   })
   for(const prize of results?.awards??[]) {
     // The members credited on the winning build may differ from today's roster.
@@ -80,17 +91,17 @@ function grant(e:EventRow,p:Target,templates:Record<Kind,string>,issuedAt=Date.n
   return result.changes
 }
 
-function pending(id:string,minimum:number|null) {
+function pending(id:string,prefs:Preferences) {
   const key=(p:Target)=>JSON.stringify([p.user_id,p.role,p.award])
   const existing=new Set(all<Target>('SELECT user_id,role,award FROM certificates WHERE event_id=?',id).map(key))
-  return evaluate(id,minimum).filter(p=>!existing.has(key(p)))
+  return evaluate(id,prefs).filter(p=>!existing.has(key(p)))
 }
 
 function issue(e:EventRow,automatic:boolean) {
   if(e.state!=='published' || e.phase==='application') return 0
   const prefs=preferences(e.id)
   if(automatic && !prefs.automatic) return 0
-  return pending(e.id,prefs.minimum).filter(p=>p.eligible).reduce((count,p)=>count+grant(e,p,prefs.templates),0)
+  return pending(e.id,prefs).filter(p=>p.eligible).reduce((count,p)=>count+grant(e,p,prefs.templates),0)
 }
 export function issueDue(id:string) {
   return tx(()=>{
@@ -116,12 +127,6 @@ function documentData(row:RecordRow) {
 
 export function install(router:Router) {
   db.exec(`
-    CREATE TABLE IF NOT EXISTS certificate_settings(
-      event_id TEXT PRIMARY KEY REFERENCES events(id),
-      minimum INTEGER CHECK(minimum BETWEEN 0 AND 100),
-      automatic INTEGER NOT NULL CHECK(automatic IN (0,1)),
-      templates TEXT NOT NULL CHECK(json_valid(templates))
-    );
     CREATE TABLE IF NOT EXISTS certificates(
       code TEXT PRIMARY KEY NOT NULL,
       event_id TEXT NOT NULL REFERENCES events(id),
@@ -170,15 +175,17 @@ export function install(router:Router) {
     const documents=all<RecordRow>('SELECT * FROM certificates WHERE event_id=? ORDER BY issued_at DESC',e.id)
       .map(row=>({...documentData(row),reason:row.reason}))
     res.json({preferences:prefs,titles,documents,candidates:
-      e.state==='published' && e.phase!=='application'?pending(e.id,prefs.minimum):[]})
+      e.state==='published' && e.phase!=='application'?pending(e.id,prefs):[]})
   })
   router.post('/docs/settings',(req,res)=>{
     requireRole(req,'organizator')
     const p=preference.parse(req.body)
     tx(()=>{
-      run(`INSERT INTO certificate_settings(event_id,minimum,automatic,templates) VALUES(?,?,?,?)
-        ON CONFLICT(event_id) DO UPDATE SET minimum=excluded.minimum,automatic=excluded.automatic,templates=excluded.templates`,
-        req.eventId,p.minimum,Number(p.automatic),JSON.stringify(p.templates))
+      run(`INSERT INTO certificate_settings(event_id,minimum,automatic,templates,instructor_minimum,assistant_minimum,jury_minimum)
+        VALUES(?,?,?,?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET minimum=excluded.minimum,automatic=excluded.automatic,
+        templates=excluded.templates,instructor_minimum=excluded.instructor_minimum,
+        assistant_minimum=excluded.assistant_minimum,jury_minimum=excluded.jury_minimum`,
+        req.eventId,p.minimum,Number(p.automatic),JSON.stringify(p.templates),p.instructorMinimum,p.assistantMinimum,p.juryMinimum)
       audit(req,'certificates.settings')
     })
     res.json({ok:true})
@@ -213,7 +220,7 @@ export function seed() {
   if(!e) return
   const date=Date.parse(e.end+'T20:00:00+03:00')
   let serial=100
-  for(const person of evaluate(e.id,null)) {
+  for(const person of evaluate(e.id,preferences(e.id))) {
     if(!person.eligible) continue
     const demoCode=person.user_id===1 && person.role==='katilimci'?'ADA-26-014':'ADA-26-'+serial++
     grant(e,person,originals,date,demoCode)

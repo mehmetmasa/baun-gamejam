@@ -1,0 +1,72 @@
+import {once} from 'node:events'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright-core'
+
+test('Hakediş ekranında kişi ve durum filtreleri, ödeme onayı ve CSV tutarları eşleşir',async t=>{
+  assert.equal(process.env.NODE_ENV,'test')
+  const {app}=await import('../server/app.ts')
+  const server=app.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>{server.close()})
+  const address=server.address()
+  assert(address && typeof address!=='string')
+  const baseURL='http://127.0.0.1:'+address.port
+  const browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})
+  t.after(async()=>{await browser.close()})
+  const page=await browser.newPage({baseURL,viewport:{width:1466,height:796},locale:'tr-TR',reducedMotion:'reduce'})
+  const errors:string[]=[]
+  page.on('pageerror',err=>errors.push(err.message))
+  page.setDefaultTimeout(9000)
+  async function inspect(name:string) {
+    await page.evaluate(()=>document.fonts.ready)
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),name+' yatay taşma')
+    if(process.env.EVIDENCE_DIR){
+      const modal=await page.locator('dialog[open]').isVisible()
+      if(!modal)await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}))
+      await page.locator('#toast.show').waitFor({state:'detached'})
+      await page.screenshot({path:process.env.EVIDENCE_DIR+'/'+name+'.png',fullPage:!modal,animations:'disabled'})
+    }
+  }
+  const login=await page.request.post('/api/auth/demo',{headers:{'X-Requested-With':'JamAdasi','X-Event':'kis'},data:{id:8}})
+  assert(login.ok())
+  await page.goto('/?event=kis#/hakedis')
+  await page.locator('[data-pay-select]').selectOption('5')
+  await page.locator('[data-pay-filter=approved]').click()
+  assert.equal(await page.locator('.pay-person').count(),1)
+  assert.equal(await page.locator('.pay-line').count(),1)
+  const amount=await page.locator('.pay-facts dd').last().innerText()
+  assert.equal(await page.locator('.pay-totals dd').last().innerText(),amount)
+  assert.equal(await page.locator('.pay-sum strong').innerText(),amount)
+  await inspect('hakedis-onayli')
+  const download=await page.locator('[data-pay-export]').getAttribute('href')
+  assert(download)
+  const csv=await page.request.get(download)
+  assert(csv.ok())
+  const content=await csv.text()
+  assert.match(content,/"Onaylandı"/)
+  assert.doesNotMatch(content,/"Ödendi"|Yardımcı eğitmen/)
+  assert.ok(content.includes(amount.replace(/[^0-9,]/g,'')))
+  await page.locator('#siteheader [data-theme]').click()
+  await page.setViewportSize({width:360,height:800})
+  await page.locator('[data-pay-action=paid]').click()
+  await page.locator('[data-pay-form] textarea').fill('Örnek banka ödemesi')
+  const align=await page.locator('[data-pay-form] :is(button,input,textarea)').evaluateAll(els=>
+    els.map(e=>{ const {left,width}=e.getBoundingClientRect();return [left,width] }))
+  assert.equal(align.length,4)
+  for(const row of align)assert.deepEqual(row,align[0],'Mobil ödeme formunun yatay hizası')
+  await inspect('hakedis-odeme-mobil')
+  await page.locator('[data-pay-form] button[type=submit]').click()
+  await page.locator('[data-pay-list]').getByText('Bu seçimle eşleşen bir ödeme kaydı yok.').waitFor()
+  await page.locator('[data-pay-filter=paid]').click()
+  assert.equal(await page.locator('.pay-line').count(),2)
+  assert.equal(await page.locator('.pay-totals dd').last().innerText(),'₺0,00')
+  await inspect('hakedis-odendi-mobil')
+  await page.locator('[data-pay-action=history]').last().click()
+  await page.locator('.pay-history').getByText('Ödeme kaydı').waitFor()
+  await page.keyboard.press('Escape')
+  await page.emulateMedia({media:'print'})
+  assert.equal(await page.locator('.pay-filters').isVisible(),false)
+  assert.equal(await page.locator('[data-pay-export]').isVisible(),false)
+  assert.deepEqual(errors,[])
+})

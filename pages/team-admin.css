@@ -46,8 +46,24 @@
 .ta-progress progress::-moz-progress-bar {background:var(--teal)}
 .ta-history {border-top:1px solid var(--line);padding-top:12px}
 .ta-history summary {font-size:var(--item-title)}
+.ta-history [data-history-before] {margin-top:16px}
 .ta-history article,.ta-proposal article {display:grid;gap:6px;padding:14px 0;border-bottom:1px dashed var(--line)}
 .ta-editor {overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
+.ada-modal:has(.ta-prompts) {
+  --ta-padding:clamp(21px,3vw,34px);
+  padding:0 var(--ta-padding) var(--ta-padding);
+  scroll-padding-top:88px;
+}
+.ada-modal:has(.ta-prompts) .modal-top {
+  position:sticky;
+  top:0;
+  z-index:1;
+  margin-inline:calc(-1 * var(--ta-padding));
+  padding:17px var(--ta-padding);
+  border-bottom:1px solid var(--line);
+  background:var(--card) url(../assets/paper.svg);
+}
+.ta-editor:has(.ta-prompts) > .row {border-top:1px solid var(--line);padding-top:18px}
 .ta-editor [role=alert] {font-weight:700;color:var(--rust)}
 .ta-editor fieldset {margin:0;padding:0;min-width:0;border:0}
 .ta-editor legend {font-weight:700;margin-bottom:10px;padding:0}
@@ -55,6 +71,37 @@
 .ta-editor .arrow {font-size:inherit}
 .ta-fields {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .ta-fields label {align-content:space-between}
+.ta-editor .ta-help {margin:9px 0 0}
+.ta-prompts {display:grid;grid-template-columns:minmax(0,1fr)}
+.ta-prompt {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 92px var(--tap);
+  gap:10px 12px;
+  align-items:end;
+  border-top:1px dashed var(--line);
+  padding-top:16px;
+  margin-top:16px;
+}
+.ta-prompt label:first-child {grid-column:1/3}
+.ta-prompt label:last-child {grid-column:2/4}
+.ta-prompt .mini-btn {width:var(--tap);height:var(--tap);margin-bottom:2px}
+.ta-prompt select {height:var(--control)}
+.ta-editor [data-prompt-add] {margin-top:13px}
+.ta-editor [data-changed] {padding-left:12px;border-left:3px solid var(--sun)}
+.ta-editor:has(.ta-prompts) > label:first-child + p {margin-top:-12px}
+@media(min-width:840px){
+  .ada-modal:has(.ta-prompts) {width:min(880px,94%)}
+  .ta-editor:has(.ta-prompts) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:18px 34px;
+    align-items:start;
+  }
+  .ta-editor:has(.ta-prompts) > * {grid-column:1}
+  .ta-editor:has(.ta-prompts) > fieldset:last-of-type {grid-area:1 / 2 / 6 / 3}
+  .ta-editor:has(.ta-prompts) > :is(.row,[role=alert]) {grid-column:1/-1}
+  .ta-editor:has(.ta-prompts) .ta-fields label {grid-template-rows:1fr auto}
+  .ta-editor:has(.ta-prompts) .ta-fields {gap:8px}
+}
 .ta-editor:has(.ta-proposal) {gap:12px}
 .ta-proposal article:first-child {padding-top:0}
 @media(max-width:1050px) {
@@ -76,6 +123,8 @@
   .ta-idea {font-size:var(--caption);gap:4px}
   .ta-fields {grid-template-columns:minmax(0,1fr);gap:8px}
   .ta-fields label {grid-template-columns:minmax(0,1fr) 100px;align-items:center}
+  .ta-prompt {grid-template-columns:minmax(0,1fr) 30px var(--tap);gap:10px 8px}
+  .ta-prompt select {padding-inline:8px}
 }
 @media(max-width:390px) {
   .ta-person {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}

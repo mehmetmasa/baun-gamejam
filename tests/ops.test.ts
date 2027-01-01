@@ -140,3 +140,39 @@ test('İkram planı etkinlik takvimine uyar', async () => {
   await invalid(manager, 'meals', { ...meal, time: '25:30' })
   await save(manager, 'meals', meal)
 })
+
+test('Aynı ekipman iki organizatör tarafından paylaştırıldığında stok korunur ve iadeler izlenir',async()=>{
+  const first=await as(8), second=await as(14), other=await as(8,'kis')
+  const {teams}=(await first.get('/api/ops').expect(200)).body
+  const stock={name:'Taşınabilir çizim ekranı',kind:'equipment',location:'Depo',qty:5,team_id:null}
+  const ref=await save(first,'inventory',stock)
+  const payload={...ref,team_id:teams[0].id,qty:3,location:'Amfi'}
+  const path='/api/ops/inventory/assign'
+  await (await as(1)).post(path).send(payload).expect(403)
+  await other.post(path).send(payload).expect(404)
+  await first.post(path).send({...payload,team_id:(await other.get('/api/ops')).body.teams[0].id}).expect(400)
+  await first.post(path).send({...payload,qty:6}).expect(409)
+  await first.post(path).send({...payload,qty:0}).expect(422)
+  const responses=await Promise.all([first,second].map(agent=>agent.post(path).send(payload)))
+  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409])
+  const {id,version,remaining}=responses.find(r=>r.status===200)!.body
+  assert.notEqual(id,ref.id)
+  assert.equal(remaining,2)
+  const records=async()=> (await first.get('/api/ops').expect(200)).body.inventory
+    .filter((r:typeof stock)=>r.name===stock.name).sort((a:Ref,b:Ref)=>a.id-b.id)
+    .map((r:typeof stock&Ref)=>[r.team_id,r.qty,r.location,r.version])
+  assert.deepEqual(await records(),[[null,2,'Depo',2],[teams[0].id,3,'Amfi',1]])
+  await second.post(path).send({id,version,qty:3,team_id:null,location:'Depo'}).expect(200)
+  assert.deepEqual(await records(),[[null,2,'Depo',2],[null,3,'Depo',2]])
+  const workspace=await save(first,'inventory',{...stock,kind:'workspace',name:'Çalışma adası'})
+  await first.post(path).send({...payload,...workspace}).expect(400)
+})
+
+test('Türkçe büyük harf ve fazladan boşluk aynı alan veya sponsor için ikinci kayıt oluşturmaz',async()=>{
+  const manager=await as(8)
+  await save(manager,'sponsors',{...sponsor,name:'İşitme Çözümleri'})
+  await manager.post('/api/ops/sponsors').send({...sponsor,name:'İŞİTME   ÇÖZÜMLERİ'}).expect(409)
+  const workspace={name:'Öğrenci Masası',location:'Çatı Katı',qty:3,kind:'workspace',team_id:null}
+  await save(manager,'inventory',workspace)
+  await manager.post('/api/ops/inventory').send({...workspace,name:'ÖĞRENCİ MASASI',location:'ÇATI KATI'}).expect(409)
+})

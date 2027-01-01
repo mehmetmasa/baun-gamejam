@@ -2,6 +2,8 @@
 .sf-form>*{min-width:0}
 .sf-form h2{font-size:clamp(1.48rem,2.4vw,2rem)}
 .sf-form h3{margin:0 0 7px;font-size:1.12rem}
+.sf-form h3:has(small){display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.sf-form h3 small{font-weight:600;letter-spacing:normal}
 .sf-form fieldset{margin:0;padding:0;border:0;align-items:start}
 .sf-form legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .sf-form .grid2{gap:16px}
@@ -11,7 +13,8 @@
 .sf-steps button[aria-current],.sf-steps button:hover{color:var(--ink)}
 .sf-steps button span{display:grid;place-items:center;min-width:26px;height:26px;border-radius:50%;background:var(--sand);font-weight:800;font-size:.81rem}
 .sf-steps button[aria-current] span{background:var(--ink);color:var(--card)}
-.sf-steps button[aria-current]::after{content:'';position:absolute;inset:auto 0 -2px;height:4px;background:var(--sun);border-radius:8px}
+.sf-steps button::after{content:'';position:absolute;inset:auto 0 -2px;height:3px;background:var(--sun);border-radius:8px;opacity:0}
+.sf-steps button:is([aria-current],:hover,:focus-visible)::after{opacity:1}
 .sf-choices,.sf-shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:12px;margin:12px 0}
 .sf-choices label{background:var(--sand);padding:4px;border-radius:10px}
 .sf-choices label:has(:checked){box-shadow:0 0 0 2px var(--ink);background:var(--highlight)}
@@ -30,7 +33,15 @@
 .sf-package .sf-file{flex:1}
 .sf-package button{font-size:var(--meta);min-height:44px;max-width:100%}
 .sf-package button span{min-width:0;overflow-wrap:anywhere}
+.sf-trailer{display:grid;gap:14px}
+.sf-trailer h3,.sf-summary h3{margin:0}
+.sf-trailer video{display:block;width:100%;max-height:300px;aspect-ratio:16/9;object-fit:contain;background:#081926;border-radius:9px;margin-top:12px}
+.sf-summary{display:grid;grid-template-columns:104px minmax(0,1fr) auto;align-items:center;gap:14px;padding-block:0 20px;border-bottom:1px dashed var(--line)}
+.sf-summary img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px}
+.sf-summary .fine{display:block;margin-top:4px;text-wrap:balance}
+.sf-summary .mini-btn{width:var(--tap);height:var(--tap)}
 .sf-form .stack>h3{margin-bottom:-7px}
+.sf-feedback{margin-top:12px;overflow-wrap:anywhere}
 .sf-status{font-size:var(--meta);font-weight:700}
 .sf-status progress{display:block;width:100%;height:10px;margin-top:8px;accent-color:var(--teal)}
 .sf-error{font-size:var(--label);font-weight:700;color:var(--rust)}
@@ -38,15 +49,20 @@
 .sf-actions [type=submit]{margin-left:auto}
 @media(max-width:600px){
  .sf-form{gap:18px;padding:18px}
- .sf-steps button{flex-direction:column;gap:5px;font-size:.84rem;padding:0 0 10px}
+ .sf-steps button{flex-direction:column;gap:5px;font-size:var(--meta);padding:0 0 10px}
  .sf-choices,.sf-shots{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
  .sf-choices:has(label:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
  .sf-choices:has(label:nth-child(3):last-child) span{flex-direction:column;gap:4px;padding-inline:0}
  .sf-choices span{font-size:.79rem;gap:6px}
  .sf-package .sf-file{flex-basis:100%}
+ .sf-summary{grid-template-columns:68px minmax(0,1fr) auto;gap:9px;padding-bottom:16px}
+ .sf-summary h3{font-size:var(--body)}
+ .sf-trailer .tabs button{flex:1;padding-inline:8px}
  .sf-actions .btn{font-size:.91rem;padding:11px 15px}
 }
 @media(max-width:370px){
  .sf-form{padding:15px}
  .sf-actions .btn{padding-inline:10px}
+ .sf-summary{grid-template-columns:minmax(0,1fr) auto}
+ .sf-summary img{display:none}
 }

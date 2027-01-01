@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto'
 import type {Router} from 'express'
 import {z} from 'zod'
 import {all,audit,check,db,one,requireRole,run,tx} from './base.ts'
-import {deliverMail,migrateMail,smtpConfigured} from './alerts-mail.ts'
+import {deliverMail,migrateMail,queueActivationMail,smtpConfigured,syntheticRecipient} from './alerts-mail.ts'
 import {reminderLabels,reminders} from './alerts-reminders.ts'
 export {queueSecret,queueVerification} from './alerts-mail.ts'
 
@@ -77,7 +77,7 @@ export function unread(eventId:string,userId:number):number {
     WHERE n.event_id=? AND n.user_id=? AND n.read_at IS NULL AND ${visibility}`,eventId,userId)!.total
 }
 
-type Options={category?:Category, email?:boolean, dedupe?:string, role?:string, expiresAt?:number}
+type Options={category?:Category, email?:boolean, dedupe?:string, role?:string, expiresAt?:number,activationLink?:string}
 function enqueue(eventId:string,userId:number,subject:string,body:string,options:Options={}) {
   const {category='notice',email=true,dedupe=null,role='all',expiresAt=null}=options
   const now=Date.now()
@@ -85,15 +85,23 @@ function enqueue(eventId:string,userId:number,subject:string,body:string,options
     VALUES(?,?,?,?,?,?,?) ON CONFLICT(event_id,user_id,dedupe) DO NOTHING`,
     eventId,userId,subject,body,role,now,dedupe).changes
   if (!changed || !email) return
-  const source=one(`SELECT u.name,e.name AS event,t.subject,t.body FROM users u CROSS JOIN events e
+  const source=one(`SELECT u.name,u.email,e.name AS event,t.subject,t.body FROM users u CROSS JOIN events e
       LEFT JOIN mail_templates t ON t.event_id=e.id AND t.category=?
       WHERE e.id=? AND u.id=? AND u.active=1`,category,eventId,userId)
-  if (!source) return
+  if (!source || syntheticRecipient(source.email)) return
   const tokens:Record<string,string>={ad:source.name,etkinlik:source.event,konu:subject,mesaj:body}
   const expand=(str:string)=>str.replace(/{{(ad|etkinlik|konu|mesaj)}}/g,(_,name)=>tokens[name])
-  const mailSubject=expand(source.subject??defaultMail.subject).replace(/[\r\n]/g,' ').slice(0,250)
+  const mailSubject=expand(source.subject??defaultMail.subject).replace(/[\r\n]/g,' ').trim().slice(0,250) || subject
+  const text=expand(source.body??defaultMail.body)
+  if (options.activationLink) {
+    check(category==='invitation' && expiresAt,500,'Davet süresi belirtilmeli.')
+    // Keep the link outside of reusable templates and out of the inbox copy.
+    queueActivationMail(eventId,userId,{to:source.email,subject:mailSubject,
+      text:text+'\n\nKatılımını onaylamak için tek kullanımlık bağlantıyı aç. Bağlantıyı kimseyle paylaşma.\n'+options.activationLink},expiresAt)
+    return
+  }
   run(`INSERT INTO mail_outbox(event_id,user_id,subject,body,private,created_at,next_at,expires_at,role)
-       VALUES(?,?,?,?,0,?,?,?,?)`,eventId,userId,mailSubject,expand(source.body??defaultMail.body),now,now,expiresAt,role)
+       VALUES(?,?,?,?,0,?,?,?,?)`,eventId,userId,mailSubject,text,now,now,expiresAt,role)
 }
 
 export function notify(eventId:string,userId:number,subject:string,body:string,options:Options={}) {
@@ -237,7 +245,7 @@ export function install(router:Router) {
     const jobSource=`WITH jobs AS (
       SELECT id,subject,user_id,attempts,created_at,sent_at,
         CASE WHEN status<>'sent' AND expires_at<=? THEN 'expired' ELSE status END AS state
-      FROM mail_outbox WHERE event_id=? AND private=0)`
+      FROM mail_outbox WHERE event_id=? AND (private=0 OR subject<>''))`
     const now=Date.now()
     const counts:Record<string,number>={all:0,sent:0,failed:0,queued:0,sending:0,expired:0}
     for (const row of all(`${jobSource} SELECT state,count(*) AS n FROM jobs GROUP BY state`,now,req.eventId)) {
@@ -273,7 +281,7 @@ export function install(router:Router) {
     const {id}=z.strictObject({id:z.int().positive()}).parse(req.body)
     tx(()=>{
       const changed=run(`UPDATE mail_outbox SET status='queued',next_at=?
-        WHERE event_id=? AND id=? AND private=0 AND status='failed' AND (expires_at IS NULL OR expires_at>?)`,
+        WHERE event_id=? AND id=? AND (private=0 OR subject<>'') AND status='failed' AND (expires_at IS NULL OR expires_at>?)`,
         Date.now(),req.eventId,id,Date.now()).changes
       check(changed,409,'Yalnız başarısız gönderimleri yeniden deneyebilirsin.')
       audit(req,'mail.retry',String(id))
@@ -284,9 +292,11 @@ export function install(router:Router) {
 
 export function seed() {
   const today=Date.now()
+  const deadline=one<{deadline:string}>("SELECT deadline FROM events WHERE id='2027'")!.deadline
+  const lastDay=new Date(deadline+'T23:59:00+03:00').toLocaleDateString('tr-TR',{dateStyle:'long',timeZone:'Europe/Istanbul'})
   const examples=[
     ['2027','rota','Program','Atölye programı hazır','Programdan oturumun saatine, eğitmenine ve salonuna bak. Kamp boyunca atölyelerde ilk oyununu adım adım oluşturacaksın.'],
-    ['2027','basvuru','Başvuru','Jam Adası’na başvurular açıldı','Balıkesir Üniversitesi öğrencileri programlama veya oyun tasarımı alanında bireysel başvuru yapabilir. Güncel transkriptini PDF olarak hazırla. Son gün 25 Nisan 2027, saat 23.59.'],
+    ['2027','basvuru','Başvuru','Jam Adası’na başvurular açıldı',`Balıkesir Üniversitesi öğrencileri programlama veya oyun tasarımı alanında bireysel başvuru yapabilir. Güncel transkriptini PDF olarak hazırla. Son gün ${lastDay}, saat 23.59.`],
     ['2027','oyunlar','Arşiv','Geçen yılın oyunları yeniden sahnede','2026’nın teması “Yönünü Bul” idi. Geçen yılın ödüllerini ve yarışmaya katılan oyunları etkinlik arşivinde inceleyebilirsin.'],
     ['kis','kis-teslim','Game Jam','Oyun teslimini son saate bırakma','Takımınla birlikte teslim sayfasını kontrol et. Son sürümünüzü jüriye sunmak için kesinleştirmeyi unutma.'],
     ['2026','yaz','Arşiv','2026 kampının sonuçları açıklandı','Yarışmanın sonuçlarını etkinlik arşivinde bulabilirsin.']

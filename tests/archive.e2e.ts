@@ -49,5 +49,18 @@ test('Ziyaretçi kampı filtreler, arşivi açar ve doğru etkinliğin özetini 
   await page.locator('.ar-strip').scrollIntoViewIfNeeded()
   await page.waitForFunction(() => Array.from(document.querySelectorAll<HTMLImageElement>('.ar-strip img'))
     .every(img => img.complete && img.naturalWidth > 0))
+  // An unscored game is listed but must not be assigned a jury place in the archive or export.
+  await page.route('**/api/events/2026/public',async route=>{
+    const response=await route.fetch()
+    const json=await response.json()
+    json.results.ranking.push({title:'Puan bekleyen oyun',team:'Kıyı',total:null,votes:0})
+    await route.fulfill({response,json})
+  })
+  await page.reload()
+  const pending=page.locator('.ar-results li').filter({hasText:'Puan bekleyen oyun'})
+  assert.equal(await pending.locator('strong').innerText(),'Puan bekleyen oyun')
+  assert.equal(await pending.locator('span').innerText(),'Puan yok')
+  const [unscored] = await Promise.all([page.waitForEvent('download'),page.locator('[data-ar-report]').click()])
+  assert.match(await readFile(await unscored.path(),'utf8'),/^Puan bekleyen oyun · Kıyı · Puan yok$/m)
   assert.deepEqual(errors, [])
 })

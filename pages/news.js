@@ -261,6 +261,7 @@ function editTemplate(item){
     <label class="field">Konu<input name="subject" required minlength="3" maxlength="200" value="${esc(item.subject)}"></label>
     <label class="field">E-posta metni<textarea name="body" required minlength="5" maxlength="4000" rows="8">${esc(item.body)}</textarea></label>
     <p class="muted fine">Yalnızca e-posta metninde, bir kez <b>{{mesaj}}</b> kullan. Alıcının adı için {{ad}}, etkinlik adı için {{etkinlik}}, konu için {{konu}} ekleyebilirsin.</p>
+    ${item.category==='invitation'?'<p class="fine muted">İlk kabul e-postasına tek kullanımlık katılım bağlantısı otomatik eklenir.</p>':''}
     <p role="alert"></p><div><button class="btn">Şablonu kaydet</button></div>
   </form>`);
   const form = modal.querySelector('form');

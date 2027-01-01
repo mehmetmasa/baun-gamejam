@@ -6,11 +6,14 @@ const steps = ['Oyun', 'Görseller', 'Teslim']
 const labels = {
   title:'Oyunun adı', genre:'Tür', engine:'Oyun motoru', technologies:'Teknolojiler ve araçlar',
   description:'Açıklama', controls:'Nasıl oynanır?', source:'Kaynak kod bağlantısı',
-  url:'İndirme bağlantısı', video:'Tanıtım videosu bağlantısı (isteğe bağlı)'
+  url:'İndirme bağlantısı', video:'Tanıtım videosu bağlantısı'
 }
 
+export const isUploadedVideo = value => Boolean(value && !/^https:\/\//i.test(value))
+const imageUrl = id => Object.hasOwn(covers,id) ? 'assets/'+id+'.webp' : download(id)
+
 function filePicker(field, text) {
-  const accept = field === 'file' ? '.html' : 'image/jpeg,image/png,image/webp'
+  const accept = field === 'file' ? '.html' : field === 'video' ? 'video/mp4,video/webm' : 'image/jpeg,image/png,image/webp'
   return `<label class="sf-file">
     ${icon('upload',18)} ${text}
     <input type="file" accept="${accept}" aria-label="${text}" data-upload="${field}" ${field==='screenshots'?'multiple':''}>
@@ -22,7 +25,7 @@ function gallery(state) {
   if (state.customCover) choices.push([state.customCover,'Kendi kapağın'])
   return `<div class="sf-choices">${choices.map(([id,name])=>`
     <label>
-      <img src="${Object.hasOwn(covers,id)?'assets/'+id+'.webp':esc(download(id))}" alt="">
+      <img src="${esc(imageUrl(id))}" alt="">
       <span><input type="radio" name="cover" value="${esc(id)}" ${id===state.cover?'checked':''}>${esc(name)}</span>
     </label>`).join('')}</div>`
 }
@@ -38,7 +41,7 @@ export function formHtml(data) {
   const game = data.versions[0] || {}
   const field = (key,placeholder,max=1000,rows=0) => {
     const url = ['url','video','source'].includes(key)
-    const value = esc(game[key] ?? (key==='source'?data.team.repo:''))
+    const value = key==='video' && isUploadedVideo(game.video) ? '' : esc(game[key] ?? (key==='source'?data.team.repo:''))
     const attrs = `name="${key}" maxlength="${max}" placeholder="${placeholder}" ${['url','video'].includes(key)?'':'required'}`
     return `<label class="field">${labels[key]}${rows
       ? `<textarea ${attrs} rows="${rows}">${value}</textarea>`
@@ -72,11 +75,31 @@ export function formHtml(data) {
         <div class="sf-shots" data-shots></div>
         ${filePicker('screenshots','Ekran görüntüsü ekle')}
       </div>
-      ${field('video','https://')}
+      <div class="sf-trailer">
+        <h3>Tanıtım videosu <small class="fine muted">İsteğe bağlı</small></h3>
+        <div class="tabs" role="group" aria-label="Tanıtım videosu kaynağı">
+          <button type="button" data-video-source="url">${icon('link',16)} Bağlantı</button>
+          <button type="button" data-video-source="upload">${icon('upload',16)} Dosya</button>
+        </div>
+        <div data-video-url>${field('video','https://')}</div>
+        <div data-video-upload hidden>
+          <p class="fine muted">En fazla 40 MB boyutunda MP4 veya WebM yükleyebilirsin.</p>
+          <video controls playsinline preload="metadata" aria-label="Tanıtım videosu ön izlemesi" hidden></video>
+          <div class="row sf-package">
+            ${filePicker('video','Video seç')}
+            <button type="button" class="arrow" data-video-remove hidden>Videoyu kaldır ${icon('x',18)}</button>
+          </div>
+        </div>
+      </div>
     </fieldset>
 
     <fieldset class="stack" data-panel hidden>
       <legend>Teslim ve ekip</legend>
+      <div class="sf-summary">
+        <img alt="" data-cover-summary>
+        <div><h3>Görseller ve video</h3><span data-media-summary class="fine muted"></span></div>
+        <button type="button" class="mini-btn" data-edit-media aria-label="Görselleri ve videoyu düzenle">${icon('pencil',18)}</button>
+      </div>
       <div>
         <h3>Oyun paketi</h3>
         <p class="fine muted">İndirme bağlantısını paylaş veya 10 MB’a kadar tek bir HTML dosyası yükle. Tarayıcıda oynanabilmesi için tüm kaynakları dosyaya göm.</p>
@@ -96,8 +119,10 @@ export function formHtml(data) {
       }).join('')}
     </fieldset>
 
-    <div class="sf-status" role="status" hidden><span></span><progress max="100" aria-label="Yükleme ilerlemesi"></progress></div>
-    <p class="sf-error" role="alert" hidden></p>
+    <div class="sf-feedback" hidden>
+      <div class="sf-status" role="status" hidden><span></span><progress max="100" aria-label="Yükleme ilerlemesi"></progress></div>
+      <p class="sf-error" role="alert" hidden></p>
+    </div>
     <div class="between sf-actions">
       <button class="btn line" type="button" data-prev hidden>${icon('arrow-left',17)} Geri</button>
       <button class="btn sun" type="submit">Devam et ${icon('arrow-right',18)}</button>
@@ -113,7 +138,8 @@ function validateField(input, state) {
   if (input.type==='url' && value) {
     try {
       const url = new URL(value)
-      if (url.protocol!=='https:' || url.username || url.password) message = 'Kullanıcı bilgisi içermeyen bir HTTPS bağlantısı gir.'
+      if (!/^https:\/\//i.test(value) || /[\s\\]/.test(value) || url.protocol!=='https:' || url.username || url.password)
+        message = 'Kullanıcı bilgisi içermeyen bir HTTPS bağlantısı gir.'
     } catch { message = 'https:// ile başlayan geçerli bir bağlantı gir.' }
   }
   input.setCustomValidity(message)
@@ -127,6 +153,8 @@ export function mountForm(root,data) {
   const latest = data.versions[0] || {}
   const state = {
     file: latest.file || '', fileName:'Kayıtlı oyun dosyası',
+    video: isUploadedVideo(latest.video) ? latest.video : '',
+    videoSource: isUploadedVideo(latest.video) ? 'upload' : 'url',
     cover: latest.cover || 'kiyi',
     customCover: Object.hasOwn(covers,latest.cover) ? '' : latest.cover,
     screenshots: [...(latest.screenshots || [])]
@@ -136,9 +164,41 @@ export function mountForm(root,data) {
   const tabs = [...form.querySelectorAll('[data-step]')]
   const submit = get('[type="submit"]')
   const error = get('.sf-error')
+  const feedback = get('.sf-feedback')
   const status = get('.sf-status')
   const remove = get('[data-file-remove]')
   let step = 0, pending = false
+  const trailer = () => state.videoSource==='upload' ? state.video : get('[name=video]').value.trim()
+
+  function syncVideo() {
+    const uploadMode = state.videoSource==='upload'
+    const video = get('.sf-trailer video')
+    for (const button of form.querySelectorAll('[data-video-source]')) {
+      button.setAttribute('aria-pressed',String(button.dataset.videoSource===state.videoSource))
+    }
+    if (!uploadMode) video.pause()
+    get('[data-video-url]').hidden = uploadMode
+    get('[name=video]').disabled = uploadMode
+    get('[data-video-upload]').hidden = !uploadMode
+    video.hidden = get('[data-video-remove]').hidden = !state.video
+    if (state.video) {
+      video.src = download(state.video)
+    } else if (video.hasAttribute('src')) {
+      video.removeAttribute('src')
+      video.load()
+    }
+  }
+  syncVideo()
+  form.querySelectorAll('[data-video-source]').forEach(button=>button.onclick=()=>{
+    state.videoSource=button.dataset.videoSource
+    feedback.hidden = true
+    syncVideo()
+  })
+  get('[data-video-remove]').onclick = ()=>{
+    state.video = ''
+    syncVideo()
+    get('[data-upload=video]').focus()
+  }
 
   function syncFiles() {
     get('[data-covers]').innerHTML = gallery(state)
@@ -170,22 +230,32 @@ export function mountForm(root,data) {
 
   function showStep(index) {
     if (pending) return
+    get('.sf-trailer video').pause()
     step = index
     panels.forEach((panel,i)=>panel.hidden = i!==step)
     tabs.forEach((tab,i)=>i===step?tab.setAttribute('aria-current','step'):tab.removeAttribute('aria-current'))
     get('[data-prev]').hidden = !step
     submit.innerHTML = step===2 ? 'Teslim et '+icon('send',17) : 'Devam et '+icon('arrow-right',18)
-    error.hidden = true
+    feedback.hidden = true
+    if (step===2) {
+      get('[data-cover-summary]').src = imageUrl(state.cover)
+      const count = state.screenshots.length
+      const shots = count ? count+' ekran görüntüsü' : 'Ekran görüntüsü yok'
+      const video = trailer() ? (state.videoSource==='upload'?'Video yüklendi':'Video bağlantısı eklendi') : 'Video yok'
+      get('[data-media-summary]').textContent = shots+' · '+video
+    }
     tabs[step].focus({preventScroll:true})
     form.scrollIntoView({block:'start'})
   }
   tabs.forEach((tab,i)=>tab.onclick=()=>showStep(i))
+  get('[data-edit-media]').onclick=()=>showStep(1)
   get('[data-prev]').onclick = ()=>showStep(step-1)
 
   function setPending(value) {
     pending = value
     for (const control of [...tabs,...panels,submit,get('[data-prev]')]) control.disabled = value
     status.hidden = !value
+    feedback.hidden = !value && error.hidden
   }
   form.onchange = async e => {
     const field = e.target.dataset.upload
@@ -194,26 +264,36 @@ export function mountForm(root,data) {
     e.target.value = ''
     if (!files.length) return
     error.hidden = true
-    const kind = field==='file'?'game':'cover'
+    const kind = field==='file'?'game':field==='video'?'media':'cover'
     const progress = status.querySelector('progress')
     progress.value = 0
+    const anchor = e.target.closest('.sf-package') || e.target.closest('label')
+    anchor.after(feedback)
     setPending(true)
     try {
       if (field==='screenshots' && files.length+state.screenshots.length>6) {
         throw new Error('En fazla 6 ekran görüntüsü ekleyebilirsin.')
       }
-      for (const file of files) {
+      for (const [index,file] of files.entries()) {
         if (!form.isConnected || eventId!==session.event.id) return
-        if (!file.size || file.size>10*1024*1024) throw new Error('Boş olmayan, en fazla 10 MB boyutunda bir dosya seç.')
+        const limit = kind==='media' ? 40 : 10
+        if (!file.size || file.size>limit*1024*1024) throw new Error('Boş olmayan, en fazla '+limit+' MB boyutunda bir dosya seç.')
         if (kind==='game' && !/\.html$/i.test(file.name)) throw new Error('Tek bir .html dosyası seç.')
         if (kind==='cover' && !/\.(jpe?g|png|webp)$/i.test(file.name)) throw new Error('JPG, PNG veya WebP biçiminde bir görsel seç.')
-        status.querySelector('span').textContent = file.name+' yükleniyor…'
+        if (kind==='media' && !/\.(mp4|webm)$/i.test(file.name)) throw new Error('MP4 veya WebM biçiminde bir video seç.')
+        const label = (files.length>1 ? (index+1)+' / '+files.length+' · ' : '') + file.name
+        status.querySelector('span').textContent = label+' yükleniyor…'
         progress.value = 0
-        const id = await upload(file,kind,percent=>progress.value=percent)
+        const id = await upload(file,kind,percent=>{
+          progress.value=percent
+          if (percent===100) status.querySelector('span').textContent=label+' kontrol ediliyor…'
+        })
+        if (!form.isConnected || eventId!==session.event.id) return
         if (field==='screenshots') state.screenshots.push(id)
         if (field==='cover') state.customCover = state.cover = id
         if (field==='file') {state.file = id; state.fileName = file.name}
-        syncFiles()
+        if (field==='video') {state.video=id;syncVideo()}
+        else syncFiles()
       }
       toast('Yükleme tamamlandı.')
     } catch (err) {
@@ -230,6 +310,7 @@ export function mountForm(root,data) {
     for (let i=step===2?0:step; i<=step; i++) {
       const fields = panels[i].querySelectorAll('input:not([type=file],[type=radio]),textarea')
       for (const input of fields) {
+        if (input.disabled) continue
         if (!validateField(input,state)) {
           if (step!==i) showStep(i)
           input.reportValidity()
@@ -242,7 +323,7 @@ export function mountForm(root,data) {
     const baseVersion = latest.version || 0
     const body = {
       ...Object.fromEntries(Object.keys(labels).map(key=>[key,value(key)])),
-      cover:state.cover, screenshots:state.screenshots, file:state.file,
+      cover:state.cover, screenshots:state.screenshots, file:state.file, video:trailer(),
       members:data.members.map(({id})=>({id,duty:value('duty-'+id)})), baseVersion
     }
     const modal = dialog('Teslimi onayla',`<div class="stack">

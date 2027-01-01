@@ -1,5 +1,6 @@
 import { banner, icon, stamp, esc, toast, viewState, keepView } from '../core.js'
 import { api, session, download as fileLink } from '../client.js'
+import { brandAccent, validAccent } from './event-accent.js'
 
 const year = e => e.start.slice(0, 4)
 const past = e => e.state === 'archived'
@@ -50,7 +51,8 @@ const staffLabels = {organizator:'Organizatörler', egitmen:'Eğitmenler', yardi
 const open = e => !past(e) && e.phase === 'application' && Date.now() <= Date.parse(e.deadline+'T23:59:59.999+03:00')
 const stateLabel = e => past(e) ? 'Arşivde' : open(e) ? 'Başvurular açık' :
   e.phase === 'application' ? 'Başvurular kapandı' : phase[e.phase]
-const points = total => total == null ? 'Puan verilmedi' : Number(total).toLocaleString('tr-TR',{maximumFractionDigits:2}) + ' puan'
+const points = total => total == null ? 'Puan yok' : Number(total).toLocaleString('tr-TR',{maximumFractionDigits:2}) + ' puan'
+const rank = (game,index) => game.total == null ? '' : (index+1) + '. '
 const line = (symbol,text) => '<span>' + icon(symbol,17) + text + '</span>'
 const meta = e => '<div class="ar-meta">' + line('calendar-days',dates(e)) + line('map-pin',esc(e.place)) + '</div>'
 const calendar = e => '<button class="arrow" data-ar-cal="' + esc(e.id) + '">' + icon('calendar-plus',17) + ' Takvime ekle</button>'
@@ -157,7 +159,7 @@ function showcase({event:e, games, results}) {
     }).join('')}</div>
     ${results?.ranking.length ? `<div class="ar-results">
       <h3>Jüri sıralaması</h3>
-      <ol>${results.ranking.map(g => `<li><strong>${esc(g.title)}</strong> · ${esc(g.team)} <span>${points(g.total)}</span></li>`).join('')}</ol>
+      <ul>${results.ranking.map((g,i) => `<li><strong>${rank(g,i)}${esc(g.title)}</strong> · ${esc(g.team)} <span>${points(g.total)}</span></li>`).join('')}</ul>
       <a class="arrow" href="${link(e,'sonuclar')}">Bütün sonuçlar ve ödüller ${icon('arrow-right',17)}</a>
     </div>` : ''}
   </div></section>`
@@ -203,8 +205,11 @@ export function render(route, parts) {
   if (route === 'etkinlikler' && !parts[1]) return schedule(events())
   if (!detail) return notice()
   const e = detail.event
+  // The detail may open inside another event. Paint its own saved accent on the first frame.
+  const {color,customColor}=detail.config
+  const accent=customColor && validAccent(color) ? color : brandAccent
   return banner({eyebrow:past(e) ? 'Kamp arşivi' : stateLabel(e), title:name(e)}) +
-    `<div class="ar-archive" data-font="${esc(detail.config.font)}">${introduction(detail)}${showcase(detail)}${people(detail)}${album(detail)}</div>`
+    `<div class="ar-archive" data-font="${esc(detail.config.font)}" style="--sun:${accent}">${introduction(detail)}${showcase(detail)}${people(detail)}${album(detail)}</div>`
 }
 function download(contents,type,filename) {
   const file = URL.createObjectURL(new Blob([contents],{type}))
@@ -241,7 +246,7 @@ function summaryFile(data) {
     ...games.map(g => g.title + ' · ' + g.team),
     '', ...program.map(s => dateText(s.day) + ' · ' + s.time + ' · ' + s.title + ' · ' + s.minutes + ' dk'),
     '', ...(results?.awards || []).map(a => a.name + ' — ' + a.title + ' · ' + a.team),
-    ...(results?.ranking || []).map((r,i) => (i+1) + '. ' + r.title + ' · ' + r.team + ' · ' + points(r.total))
+    ...(results?.ranking || []).map((r,i) => rank(r,i) + r.title + ' · ' + r.team + ' · ' + points(r.total))
   ]
   download('\uFEFF' + lines.join('\r\n'), 'text/plain;charset=utf-8', 'jam-adasi-' + year(e) + '-ozet.txt')
 }

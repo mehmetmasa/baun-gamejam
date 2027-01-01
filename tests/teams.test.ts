@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {DatabaseSync} from 'node:sqlite'
 import test from 'node:test'
 import request from 'supertest'
 import { app } from '../server/app.ts'
-import { run } from '../server/base.ts'
+import { one, run } from '../server/base.ts'
+import {copyJamRules} from '../server/teams.ts'
+import {juryPolicy} from '../server/games.ts'
 import { as } from './helper.ts'
 
 type Agent = Awaited<ReturnType<typeof as>>
@@ -116,6 +120,9 @@ test('Yarışma süre uzatımı etkinliğe özeldir ve geriye alınamaz', async 
   await manager.post('/api/teams/extend').send({end, reason}).expect(400)
   assert.equal(await deadline(member), extension.end)
   assert.equal(await deadline(winter), winterEnd)
+  const {extensions} = (await manager.get('/api/teams/admin').expect(200)).body
+  assert.equal(extensions.length,1)
+  assert.deepEqual([extensions[0].previous,extensions[0].deadline,extensions[0].reason],[end,extension.end,extension.reason])
 })
 
 test('Fikir kartı takım kurulana kadar gizli kalır, son tarihten sonra düzenlenemez', async () => {
@@ -151,6 +158,90 @@ test('Girdi türleri ve sayıları değiştirildiğinde yeni kurallar uygulanır
   const idea = {...card, concepts: ['Kıyı'], colors: []}
   await member.post('/api/jam/card').send(idea).expect(200)
   assert.deepEqual((await people(member))[0].card, idea)
+})
+
+test('Özel alan eklenince eski yanıtları yalnız kartın sahibi tamamlar. İçerik ve erişim kuralları korunur',async()=>{
+  const id='yeni-fikir-alanlari'
+  const {manager,settings}=await camp(id)
+  const member=await as(1,id), teammate=await as(2,id), outsider=await as(4,id)
+  await manager.post('/api/teams/generate').send({groups,reason}).expect(200)
+  await member.post('/api/jam/card').send(card).expect(200)
+  const custom=[{kind:'text',label:'Ses efekti',count:2},{kind:'color',label:'Işık',count:1},{kind:'sentence',label:'Hikâye',count:1}]
+  const update=(prompts:unknown[])=>manager.post('/api/teams/settings').send({...settings,prompts})
+  for(const prompts of [[{...custom[0],count:7}],[{...custom[0],kind:'dosya'}],[{...custom[0],label:' '}],
+    [custom[0],{...custom[0],label:'SES   EFEKTİ'}],[{...custom[0],label:'Kavram'}]]) {
+    await invalid(update(prompts))
+  }
+  await update(custom).expect(200)
+  const jam=async(agent:Agent)=>(await agent.get('/api/jam').expect(200)).body
+  const {prompts,people:own}=await jam(member)
+  assert.deepEqual(own[0].draft.concepts,card.concepts)
+  assert.equal(own[0].card,null)
+  assert.ok(!JSON.stringify(await jam(teammate)).includes(card.sentences[0]))
+  const [sound,light,story]=prompts.map((p:{id:string})=>p.id)
+  const answers={[sound]:['Gemi','Çan'],[light]:['#12ab34'],[story]:['Pusula dönmeye başladı.']}
+  for(const invalidAnswers of [{}, {...answers,other:['ek']}, {...answers,[light]:['abc']},
+    {...answers,[story]:['a'.repeat(201)]}, {...answers,[sound]:['Gemi']}]) {
+    await invalid(member.post('/api/jam/card').send({...card,answers:invalidAnswers}))
+  }
+  await member.post('/api/jam/card').send({...card,answers}).expect(200)
+  const shared=(await jam(teammate)).people.find((p:Person)=>p.id===1)
+  assert.deepEqual(shared.card.answers,answers)
+  assert.equal(shared.draft,undefined)
+  assert.ok(!JSON.stringify(await jam(outsider)).includes(answers[story][0]))
+  const response=await manager.get('/api/teams/admin').expect(200)
+  assert.ok(!response.text.includes(answers[story][0]))
+  assert.equal(response.body.participants.find((p:Person)=>p.id===1).complete,true)
+  const reduced=[{...prompts[0],count:1}]
+  await update(reduced).expect(200)
+  assert.deepEqual((await jam(member)).people[0].card.answers,{[sound]:['Gemi']})
+  await update([{...reduced[0],label:'Hava durumu'}]).expect(200)
+  assert.ok(!JSON.stringify(await jam(member)).includes('Gemi'))
+  await update(reduced).expect(409)
+})
+
+test('Yalnız özel alanlardan oluşan kartlar kopyalanabilir. Süresi biten kartların yapısı korunur',async()=>{
+  const id='sadece-ozel'
+  const {manager,settings}=await camp(id)
+  const custom={...settings,concepts:0,colors:0,sentences:0,prompts:[{kind:'text',count:1,label:'Duygu'}]}
+  await manager.post('/api/teams/settings').send(custom).expect(200)
+  const member=await as(1,id)
+  const prompts=(await member.get('/api/jam').expect(200)).body.prompts
+  const payload={concepts:[],colors:[],sentences:[],answers:{[prompts[0].id]:['Merak']}}
+  await member.post('/api/jam/card').send(payload).expect(200)
+  const closed={...custom,prompts,ideaDeadline:Date.now()-1_000}
+  await manager.post('/api/teams/settings').send(closed).expect(200)
+  await manager.post('/api/teams/settings').send({...closed,colors:1}).expect(409)
+  await member.post('/api/jam/card').send(payload).expect(409)
+  assert.deepEqual((await people(member))[0].card,payload)
+  const target='kopya-ozel'
+  run(`INSERT INTO events(id,name,start,end,deadline,place,state,phase,config)
+       SELECT ?,name,start,end,deadline,place,state,phase,config FROM events WHERE id=?`,target,id)
+  copyJamRules(id,target)
+  const row=one('SELECT * FROM jam_settings WHERE event_id=?',target)!
+  assert.deepEqual(JSON.parse(row.prompts),prompts)
+  assert.equal(row.ideaDeadline,null)
+  assert.equal(row.theme,'')
+  assert.equal(one('SELECT 1 FROM idea_cards WHERE event_id=?',target),undefined)
+})
+
+test('Eski kamp ayarlarının geçişi temayı, süreyi ve dağılımı korur',()=>{
+  const old=new DatabaseSync(':memory:')
+  try {
+    old.exec(`PRAGMA foreign_keys=ON;
+      CREATE TABLE events(id TEXT PRIMARY KEY);
+      INSERT INTO events VALUES ('eski');
+      CREATE TABLE jam_settings(event_id TEXT PRIMARY KEY REFERENCES events(id),theme TEXT NOT NULL DEFAULT '',
+        teamCount INTEGER NOT NULL,programmers INTEGER NOT NULL,designers INTEGER NOT NULL,
+        concepts INTEGER NOT NULL,colors INTEGER NOT NULL,sentences INTEGER NOT NULL,ideaDeadline INTEGER,
+        CHECK(concepts+colors+sentences>0));
+      INSERT INTO jam_settings VALUES ('eski','Ay ışığı',4,2,1,1,0,3,1798477200000);`)
+    const before=old.prepare('SELECT * FROM jam_settings').get()
+    old.exec(readFileSync(new URL('../server/migrations/002_jam_prompts.sql',import.meta.url),'utf8'))
+    assert.deepEqual({...old.prepare('SELECT * FROM jam_settings').get()},{...before,prompts:'[]'})
+    assert.deepEqual(old.prepare('PRAGMA foreign_key_check').all(),[])
+    assert.throws(()=>old.exec('UPDATE jam_settings SET concepts=0,sentences=0'),/CHECK constraint/)
+  } finally { old.close() }
 })
 
 test('Ayrılan üye açık oturumla eski takıma erişemez, görev atamaları takım sınırını aşmaz', async () => {
@@ -202,6 +293,21 @@ test('Manuel değişimde takım kapasitesi ve görev dağılımı korunur', asyn
   assert.equal(history[0].reason, move.reason)
 })
 
+test('Jüri üyesi puanını onayladığı oyunun takımına taşınamaz. Karşılıklı değişim de engellenir',async()=>{
+  const member=await as(1,'kis'), other=await as(4,'kis'), manager=await as(8,'kis')
+  const first=(await board(member)).team.id, second=(await board(other)).team.id
+  const {id}=one("SELECT id FROM submissions WHERE event_id='kis' AND team_id=? AND final=1",second)!
+  await (await as(9,'kis')).post('/api/auth/users').send({id:1,active:true,roles:['katilimci','juri']}).expect(200)
+  await member.post('/api/jury/review').send({
+    submission:id,criteria:juryPolicy('kis').criteria,ratings:[10,8,7,9],note:'Dengeli oynanış.',final:true
+  }).expect(200)
+  await manager.post('/api/teams/move').send({userId:1,teamId:second,swapId:4,reason}).expect(409)
+  await manager.post('/api/teams/move').send({userId:4,teamId:first,swapId:1,reason}).expect(409)
+  assert.equal((await board(member)).team.id,first)
+  assert.equal((await board(other)).team.id,second)
+  assert.equal((await manager.get('/api/teams/admin').expect(200)).body.teams.find((t:{id:number})=>t.id===second).finalVersion,(await board(other)).submission.version)
+})
+
 test('Takım profili ve geliştirme günlüğü yalnız ekip üyelerince yönetilir', async () => {
   const id = 'gunluk'
   const { manager } = await camp(id)
@@ -221,6 +327,26 @@ test('Takım profili ve geliştirme günlüğü yalnız ekip üyelerince yöneti
   assert.equal(shared.team.repo, profile.repo)
   assert.equal(shared.log[0].text, note.text)
   assert.deepEqual((await board(other)).log, [])
+})
+
+test('Takım dağılım geçmişindeki eski kayıtlar etkinlik sınırını aşmadan ve yinelenmeden listelenir',async()=>{
+  const id='takim-gecmisi'
+  const {manager}=await camp(id)
+  for(let n=0;n<53;n++) {
+    run('INSERT INTO team_history(event_id,actor_id,reason,roster,created_at) VALUES (?,?,?,?,?)',
+      id,8,'Düzenleme '+n,'[]',Date.now())
+  }
+  const {body:first}=await manager.get('/api/teams/admin').expect(200)
+  assert.equal(first.historyCount,53)
+  assert.equal(first.history.length,50)
+  assert.equal(first.history.at(-1).reason,'Düzenleme 3')
+  const path='/api/teams/history?before='+first.historyBefore
+  await (await as(1,id)).get(path).expect(403)
+  await manager.get('/api/teams/history?before=abc').expect(422)
+  const {body:more}=await manager.get(path).expect(200)
+  assert.deepEqual(more.history.map((item:{reason:string})=>item.reason),['Düzenleme 2','Düzenleme 1','Düzenleme 0'])
+  assert.equal(more.historyBefore,null)
+  assert.deepEqual((await (await as(8,'kis')).get(path).expect(200)).body.history,[])
 })
 
 test('Destek talebi yalnız takıma ve ilgili kampın eğitmenlerine ulaşır', async () => {

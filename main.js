@@ -89,6 +89,8 @@ const eventLabel=()=>esc(session.event.name)+' · '+session.event.start.slice(0,
 function applyTheme(){
  const html=document.documentElement;
  const config=session.config;
+ if(config.customColor)html.style.setProperty('--sun',config.color);
+ else html.style.removeProperty('--sun');
  html.style.setProperty('--art-footer','url("assets/'+config.background+'.webp")');
  html.style.setProperty('--font-display',({serif:'Georgia,serif',sans:'var(--font-ui)',display:"'Fraunces',Georgia,serif"})[config.font]);
  html.dataset.font=config.font;
@@ -167,7 +169,11 @@ document.addEventListener('click',e=>{
  if(e.target.closest('[data-theme]')){
     const next=document.documentElement.dataset.mode==='dark'?'light':'dark';
     save('mode',next);
-    document.documentElement.dataset.mode=next;
+    const html=document.documentElement;
+    // Switch foregrounds and surfaces in the same frame, including open dialogs.
+    html.classList.add('changing-theme');
+    html.dataset.mode=next;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>html.classList.remove('changing-theme')));
     const button=e.target.closest('[data-theme]');
     const restoreFocus=button.matches(':focus-visible');
     const parent=button.parentElement;

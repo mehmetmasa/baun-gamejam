@@ -7,7 +7,7 @@ import {juryPolicy} from './games.ts'
 
 const text = (max: number) => z.string().trim().min(1).max(max)
 const link = text(1000).refine(raw => {
-  if (!/^https:\/\//i.test(raw) || !URL.canParse(raw)) return false
+  if (!/^https:\/\//i.test(raw) || /[\s\\]/.test(raw) || !URL.canParse(raw)) return false
   const url = new URL(raw)
   return url.protocol==='https:' && !url.username && !url.password
 }, 'Kullanıcı bilgisi içermeyen bir HTTPS bağlantısı gir.')
@@ -16,8 +16,9 @@ const id = z.number().int().positive()
 const submission = z.object({
   baseVersion: z.number().int().min(0),
   title: text(90), description: text(2000), genre: text(70), engine: text(70), technologies: text(300),
-  cover: z.union([art, z.uuid()]), screenshots: z.array(z.uuid()).max(6).default([]),
-  video: z.union([z.literal(''),link]).default(''), source: link, controls: text(1000),
+  cover: z.union([art, z.uuid()]), screenshots: z.array(z.uuid()).max(6)
+    .refine(ids=>new Set(ids).size===ids.length,'Aynı ekran görüntüsünü bir kez ekle.').default([]),
+  video: z.union([z.literal(''),z.uuid(),link]).default(''), source: link, controls: text(1000),
   url: z.union([z.literal(''),link]).default(''), file: z.union([z.literal(''),z.uuid()]).default(''),
   members: z.array(z.object({id, duty: text(120)}).strict()).min(1)
 }).strict().refine(value => value.file || value.url, 'HTML5 oyununu veya indirme adresini ekle.')
@@ -38,13 +39,14 @@ function versions(eventId:string, visibility:'public'|'jury'|'staff'|number) {
   const filter = typeof visibility === 'number' ? 'AND s.team_id=?'
     : visibility === 'public' ? 'AND s.published=1' : visibility === 'jury' ? 'AND s.final=1' : ''
   const rows = all<Row>(`SELECT s.id, s.team_id, s.team, s.slug, s.version, s.title, s.description, s.genre,
-     s.engine, s.technologies, s.cover, s.video, s.source, s.url, s.controls, s.created_at, s.final, s.published,
+     s.engine, s.technologies, s.cover, coalesce(v.file_id,s.video) video, s.source, s.url, s.controls, s.created_at, s.final, s.published,
      (SELECT json_group_array(json_object('id', c.user_id, 'name', c.name, 'duty', c.duty) ORDER BY c.user_id)
        FROM submission_credits c WHERE c.submission_id=s.id) credits,
      (SELECT json_group_array(a.file_id ORDER BY a.position) FROM submission_assets a
        WHERE a.submission_id=s.id AND a.kind='screen') images,
      COALESCE((SELECT file_id FROM submission_assets a WHERE a.submission_id=s.id AND a.kind='game'),'') file
-    FROM submissions s WHERE s.event_id=? ${filter} ORDER BY s.team_id,s.version DESC`,
+    FROM submissions s LEFT JOIN submission_trailers v ON v.submission_id=s.id
+    WHERE s.event_id=? ${filter} ORDER BY s.team_id,s.version DESC`,
     eventId,...(typeof visibility === 'number' ? [visibility] : []))
   return rows.map(({credits,images,...row}) => {
     const members: {id?:number,name:string,duty:string}[] = JSON.parse(credits)
@@ -63,7 +65,7 @@ export function publicGames(eventId:string, jury=false) {
 }
 
 export function submissionFileUsed(eventId:string, fileId:string) {
-  return !!one(`SELECT 1 FROM submission_assets a JOIN submissions s ON a.submission_id=s.id
+  return !!one(`SELECT 1 FROM submission_file_links a JOIN submissions s ON a.submission_id=s.id
     WHERE a.file_id=? AND s.event_id=? LIMIT 1`, fileId, eventId)
 }
 
@@ -76,7 +78,7 @@ function canView(req:Request, row:{team_id:number,final:number,published:number}
 }
 
 export function canReadSubmissionFile(req:Request, fileId:string) {
-  return all(`SELECT s.team_id,s.published,s.final FROM submission_assets a
+  return all(`SELECT s.team_id,s.published,s.final FROM submission_file_links a
     JOIN submissions s ON s.id=a.submission_id WHERE s.event_id=? AND a.file_id=?`,
     req.eventId,fileId).some(row=>canView(req,row))
 }
@@ -110,6 +112,17 @@ function attach(req:Request, team:number, submissionId:number, file:string,
   run('INSERT INTO submission_assets(submission_id,file_id,kind,position) VALUES(?,?,?,?)',submissionId,file,kind,position)
 }
 
+function attachTrailer(req:Request, team:number, submissionId:number, file:string) {
+  const reused = one(`SELECT 1 FROM submission_trailers v JOIN submissions s ON s.id=v.submission_id
+    WHERE s.event_id=? AND s.team_id=? AND v.file_id=? LIMIT 1`,req.eventId,team,file)
+  if (!reused) {
+    const media = assertFile(req,file,'media')
+    check(media.mime==='video/mp4'||media.mime==='video/webm',422,'Tanıtım videosu için MP4 veya WebM dosyası seç.')
+    check(!one('SELECT 1 FROM album_posts WHERE file_id=?',file),409,'Albümde kullanılan bir videoyu teslim için yeniden yükle.')
+  }
+  run('INSERT INTO submission_trailers(submission_id,file_id) VALUES(?,?)',submissionId,file)
+}
+
 function insert(eventId:string, team:{id:number,name:string}, data:Entry, creator:number, now:number, demoSlug?:string) {
   const members = roster(eventId,team.id)
   check(members.length===data.members.length && members.every(m=>data.members.some(c=>c.id===m.id)),
@@ -118,7 +131,8 @@ function insert(eventId:string, team:{id:number,name:string}, data:Entry, creato
       engine,technologies,cover,video,source,url,controls,created_by,created_at,final,published)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     eventId,team.id,team.name,demoSlug??null,data.baseVersion+1,data.title,data.description,data.genre,data.engine,
-    data.technologies,data.cover,data.video,data.source,data.url,data.controls,creator,now,Number(!!demoSlug),Number(!!demoSlug))
+    data.technologies,data.cover,z.uuid().safeParse(data.video).success?'':data.video,data.source,data.url,data.controls,
+    creator,now,Number(!!demoSlug),Number(!!demoSlug))
   if (!demoSlug) run("UPDATE submissions SET slug='oyun-'||id WHERE id=?",lastInsertRowid)
   for (const member of members) {
     const duty = data.members.find(c=>c.id===member.id)!.duty
@@ -157,6 +171,9 @@ export function install(router:Router) {
       PRIMARY KEY(submission_id,kind,position)
     );
     CREATE INDEX IF NOT EXISTS submission_by_file ON submission_assets(file_id,submission_id);
+    CREATE VIEW IF NOT EXISTS submission_file_links AS
+      SELECT submission_id,file_id FROM submission_assets UNION ALL
+      SELECT submission_id,file_id FROM submission_trailers;
   `)
 
   router.get('/submissions', (req,res)=>{
@@ -186,6 +203,7 @@ export function install(router:Router) {
       if (!art.safeParse(data.cover).success) attach(req,team.id,versionId,data.cover,'cover')
       for (const [index,file] of data.screenshots.entries()) attach(req,team.id,versionId,file,'screen',index)
       if (data.file) attach(req,team.id,versionId,data.file,'game')
+      if (z.uuid().safeParse(data.video).success) attachTrailer(req,team.id,versionId,data.video)
       audit(req,'submission.create',String(versionId))
       return {id:versionId,version:data.baseVersion+1}
     })

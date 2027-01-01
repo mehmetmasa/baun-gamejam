@@ -4,6 +4,7 @@ import { as } from './helper.ts'
 import { samplePdf } from './pdf.ts'
 import { githubProfile, expireInvitations } from '../server/admission.ts'
 import { one, run } from '../server/base.ts'
+import { deliverMail } from '../server/alerts-mail.ts'
 
 const path='/api/admission'
 const decision={status:'invited',reason:'Portfolyosu puan sıralamasını destekliyor.'}
@@ -53,7 +54,14 @@ test('Başvuru yalnız doğrulanmış kullanıcı ve kendi belgesiyle gönderili
   await org.post(path+'/'+id+'/verify').send({verified:true}).expect(200)
   await org.post(path+'/'+id+'/review').send({ratings:[70,80,90]}).expect(200)
   await agent.post(path+'/update').send({...data,gpa:3.55}).expect(200)
-  assert.equal((await agent.get(path+'/mine')).body.application.verified,0)
+  const updated=(await agent.get(path+'/mine')).body.application
+  assert.equal(updated.verified,0)
+  assert.equal(updated.revision,2)
+  await org.post(path+'/'+id+'/verify').send({verified:true,revision:body.application.revision}).expect(409)
+  await org.post(path+'/'+id+'/review').send({ratings:[70,80,90],revision:body.application.revision}).expect(409)
+  await agent.post(path+'/update').send({...data,gpa:3.55,revision:body.application.revision}).expect(409)
+  await org.post(path+'/'+id+'/verify').send({verified:true,revision:updated.revision}).expect(200)
+  await org.post(path+'/'+id+'/decision').send({...decision,revision:body.application.revision}).expect(409)
   assert.equal(one('SELECT count(*) n FROM admission_reviews WHERE application_id=?',id)!.n,0)
   await agent.post(path+'/update?event=kis').send(data).expect(409)
 })
@@ -103,15 +111,75 @@ test('Son koltuk için eş zamanlı iki davet kotayı aşmaz, süresi dolan dave
   run('UPDATE applications SET expires_at=? WHERE id=?',Date.now()-1,ids[first])
   await candidates[first].agent.post(path+'/reply').send({accept:true}).expect(409)
   assert.equal(status(ids[first]),'expired')
+  assert.equal(one('SELECT 1 FROM admission_memberships WHERE application_id=?',ids[first]),undefined)
+  await candidates[first].agent.post(path+'/invitation').send({token:'x'.repeat(43)}).expect(410)
   assert.equal(status(ids[wait]),'invited')
   expireInvitations()
   const {agent,user}=candidates[wait]
+  // Password rotation revokes the mailed token, but the owner can still use the dashboard.
+  await agent.post('/api/auth/password').send({current:'Sadece test 2027!',password:'Yeni test şifresi 2027!'}).expect(200)
+  assert.equal(one('SELECT activation_hash FROM admission_memberships WHERE application_id=?',ids[wait])?.activation_hash,null)
   await agent.post(path+'/reply').send({accept:true}).expect(200)
   await agent.post(path+'/reply').send({accept:true}).expect(409)
   assert.equal(status(ids[wait]),'accepted')
+  assert.ok(one('SELECT activated_at FROM admission_memberships WHERE application_id=? AND activation_hash IS NULL',ids[wait])?.activated_at)
   assert.ok(one("SELECT 1 FROM roles WHERE event_id=? AND user_id=? AND role='katilimci'",year,user.id))
   assert.ok(one("SELECT 1 FROM mail_outbox WHERE event_id=? AND user_id=? AND subject LIKE '%kabul%'",year,user.id))
   assert.equal(one("SELECT count(*) n FROM applications WHERE event_id=? AND track='designer' AND status IN ('invited','accepted')",year)!.n,3)
+})
+
+test('Kabulde etkinliğe özel tek kullanımlık bağlantı doğrulanır, hesabı yalnız başvuru sahibi etkinleştirir',async()=>{
+  const {agent,user,data}=await student(15)
+  const organizer=await as(8)
+  await agent.post(path+'/apply').send(data).expect(200)
+  const {body:{application}}=await agent.get(path+'/mine').expect(200)
+  const id=application.id
+  await organizer.post(path+'/'+id+'/verify').send({verified:true}).expect(200)
+  const admin=await as(9)
+  const setRoles=(roles:string[])=>admin.post('/api/auth/users').send({id:user.id,active:true,roles}).expect(200)
+  await setRoles([])
+  await organizer.post(path+'/'+id+'/decision').send(decision).expect(409)
+  await setRoles(['aday'])
+  await organizer.post(path+'/'+id+'/decision').send(decision).expect(200)
+  const stored=one('SELECT * FROM admission_memberships WHERE application_id=?',id)!
+  assert.ok(stored.activation_hash)
+  assert.equal(stored.activated_at,null)
+  const job=one("SELECT * FROM mail_outbox WHERE user_id=? AND subject LIKE '%kabul%'",user.id)!
+  assert.equal(job.private,1)
+  const {body:before}=await agent.get('/api/session').expect(200)
+  assert.deepEqual(before.user.roles,['aday'])
+  // Requesting a password reset must not delete an unsent camp invitation.
+  await agent.post('/api/auth/forgot').send({email:user.email}).expect(200)
+  const messages:string[]=[]
+  await deliverMail(async letter=>{if(letter.to===user.email)messages.push(letter.text)})
+  const links=messages.filter(text=>text.includes('#/durum/davet/'))
+  assert.equal(links.length,1)
+  const url=new URL(links[0].trim().split('\n').at(-1)!)
+  assert.equal(url.searchParams.get('event'),year)
+  const token=url.hash.split('/').at(-1)!
+  assert.equal(token.length,43)
+  assert.ok(!JSON.stringify({job,stored}).includes(token))
+  for(const [client,route] of [[agent,'/api/alerts'],[agent,path+'/mine'],[organizer,path+'/list'],[organizer,'/api/alerts/manage']] as const){
+    const result=await client.get(route).expect(200)
+    assert.ok(!result.text.includes(token) && !result.text.includes(stored.activation_hash))
+  }
+  await (await as(0)).post(path+'/invitation').send({token}).expect(401)
+  await (await as(10)).post(path+'/invitation').send({token}).expect(410)
+  await agent.post(path+'/invitation?event=kis').send({token}).expect(410)
+  await agent.post(path+'/reply').send({accept:true,token:'a'.repeat(43)}).expect(410)
+  await setRoles([])
+  await agent.post(path+'/reply').send({accept:true,token}).expect(403)
+  await setRoles(['aday'])
+  await agent.post(path+'/invitation').send({token}).expect(200)
+  assert.equal(status(id),'invited')
+  const confirmations=await Promise.all([0,1].map(()=>agent.post(path+'/reply').send({accept:true,token})))
+  assert.deepEqual(confirmations.map(result=>result.status).sort(),[200,410])
+  await agent.post(path+'/invitation').send({token}).expect(410)
+  const {body:after}=await agent.get('/api/session').expect(200)
+  assert.equal(after.user.id,user.id)
+  assert.deepEqual(after.user.roles,['katilimci'])
+  assert.equal(one('SELECT count(*) n FROM users WHERE email=?',user.email)?.n,1)
+  assert.equal(one('SELECT activation_hash FROM admission_memberships WHERE application_id=?',id)?.activation_hash,null)
 })
 
 test('GitHub kesintisi başvuruyu ve kayıtlı puanları etkilemez',async()=>{
@@ -129,26 +197,33 @@ test('GitHub kesintisi başvuruyu ve kayıtlı puanları etkilemez',async()=>{
 test('Zorunlu ek alan, otomatik puan sırası, ret sonrası yedek daveti ve son başvuru tarihi',async()=>{
   const org=await as(8)
   const {body:rules}=await org.get(path+'/rules').expect(200)
-  const updated={...rules,fields:[{label:'İlk geliştirdiğin oyun',required:true}]}
+  const updated={...rules,fields:[{label:'İlk geliştirdiğin oyun',required:true}],requiredFields:['motivation','portfolio']}
+  await org.post(path+'/rules').send({...updated,requiredFields:['password']}).expect(422)
   await org.post(path+'/rules').send(updated).expect(200)
+  assert.deepEqual((await (await as(8,'kis')).get(path+'/rules')).body.requiredFields,[])
   const [low,high]=await Promise.all([student(5),student(6)])
   const ids:number[]=[]
   for(const [index,{agent,data}] of [low,high].entries()){
-    await agent.post(path+'/apply').send({...data,extras:[' ']}).expect(400)
-    await agent.post(path+'/apply').send({...data,extras:['Bir bilmecenin peşinde']}).expect(200)
+    const form={...data,motivation:'Yeni bir oyun geliştirmek.',portfolio:'https://example.test/oyun',extras:['Bir bilmecenin peşinde']}
+    await agent.post(path+'/apply').send({...form,extras:[' ']}).expect(400)
+    await agent.post(path+'/apply').send({...form,motivation:' '}).expect(400)
+    await agent.post(path+'/apply').send({...form,portfolio:''}).expect(400)
+    await agent.post(path+'/apply').send(form).expect(200)
     const {body:{application}}=await agent.get(path+'/mine').expect(200)
     ids.push(application.id)
     await org.post(path+'/'+application.id+'/verify').send({verified:true}).expect(200)
     const ratings=rules.criteria.map(()=>index?95:45)
     await org.post(path+'/'+application.id+'/review').send({ratings}).expect(200)
   }
-  run("UPDATE events SET config=json_set(config,'$.quotaProgrammer',5) WHERE id=?",year)
+  const occupied=one("SELECT count(*) n FROM applications WHERE event_id=? AND track='programmer' AND status IN ('invited','accepted')",year)!.n
+  run("UPDATE events SET config=json_set(config,'$.quotaProgrammer',?) WHERE id=?",occupied+1,year)
   const {body:result}=await org.post(path+'/rank').send({}).expect(200)
   assert.deepEqual(result,{invited:1,waitlisted:1})
   assert.equal(status(ids[0]),'waitlist')
   assert.equal(status(ids[1]),'invited')
   await high.agent.post(path+'/reply').send({accept:false}).expect(200)
   assert.equal(status(ids[1]),'declined')
+  assert.equal(one('SELECT 1 FROM admission_memberships WHERE application_id=?',ids[1]),undefined)
   assert.equal(status(ids[0]),'invited')
   run("UPDATE events SET deadline='2001-01-01' WHERE id=?",year)
   const late=await student(7)

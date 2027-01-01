@@ -39,7 +39,7 @@ function overview({admissions, training, competition, capacity, start}) {
     ['yonetim/egitimler', 'Eğitim ve yoklama', `${training.lessons} oturum planlandı. ${training.recorded ? 'Ortalama devam %'+training.average+'.' : 'Devam oranı henüz hesaplanmadı.'}`, 'kare-2'],
     ['yonetim/takimlar', 'Takımlar', `${training.participants} katılımcı ve ${competition.teams.length} etkin takım var.`, 'kare-4'],
     ['yonetim/teslimler', 'Oyun teslimleri', competition.submitted ? `${competition.submitted} takım oyun yükledi. ${competition.final} oyun jüriye hazır.` : 'Henüz oyun yüklenmedi.', 'kare-5'],
-    ['yonetim/oduller', 'Jüri ve ödüller', `${competition.judges} jüri üyesi · ${competition.expected ? competition.reviewed+' / '+competition.expected+' değerlendirme tamamlandı' : 'Değerlendirme henüz başlamadı'}`, 'kare-6']
+    ['yonetim/oduller', 'Jüri ve ödüller', `${competition.judges} jüri üyesi · ${competition.expected ? competition.reviewed+' / '+competition.expected+' değerlendirme tamamlandı' : competition.final ? 'Puanlama için uygun jüri üyesi bekleniyor' : 'Değerlendirme henüz başlamadı'}`, 'kare-6']
   ]
   const ops = [
     ['organizasyon/ayarlar','Etkinlik ayarları','settings-2'], ['organizasyon/gorevler','Görevler','list-checks'],
@@ -94,12 +94,13 @@ function tablesFor(report) {
   ])
   const jury = asTable('Jüri ilerlemesi',['Gösterge','Adet'],[
     ['Jüri üyesi',c.judges], ['Etkin takım', c.teams.length], ['Sürüm yükleyen takım',c.submitted],
-    ['Son sürümü seçilen oyun',c.final], ['Beklenen değerlendirme',c.expected], ['Tamamlanan değerlendirme',c.reviewed]
+    ['Son sürümü seçilen oyun',c.final], ['Muaf tutulan değerlendirme',c.final*c.judges-c.expected],
+    ['Beklenen değerlendirme',c.expected], ['Tamamlanan değerlendirme',c.reviewed], ['Eksik değerlendirme',c.expected-c.reviewed]
   ])
   const deliveries = asTable('Takım teslimleri',['Takım','Sürüm sayısı','Son oyun','Yayın','Değerlendirme'],
-    c.teams.map(t=>[t.name, t.versions, t.game || 'Seçilmedi', t.published ? 'Yayında' : 'Yayımlanmadı', t.game ? t.reviews+' / '+c.judges : '—']))
+    c.teams.map(t=>[t.name, t.versions, t.game || 'Seçilmedi', t.published ? 'Yayında' : 'Yayımlanmadı', t.game ? t.expected ? t.reviews+' / '+t.expected : 'Uygun jüri yok' : '—']))
   const ranking = asTable('Yarışma sonuçları',['Sıra','Oyun','Takım','Puan','Halk oyu'],
-    (results?.ranking || []).map((r,index)=>[index+1,r.title,r.team,r.total ?? '—',r.votes]))
+    (results?.ranking || []).map((r,index)=>[r.total===null?'—':index+1,r.title,r.team,r.total ?? '—',r.votes]))
   const awards = asTable('Ödüller',['Ödül','Oyun','Takım'],
     (results?.awards || []).map(r=>[r.name,r.title,r.team]))
   const history = asTable('Etkinlik karşılaştırması',['Etkinlik','Başlangıç','Başvuru','Kesin kayıt','Ret','Eğitim (sa.)','Takım','Final oyunu'],
@@ -109,9 +110,11 @@ function tablesFor(report) {
 
 function table({title, headers, rows}, empty = 'Henüz kayıt yok.') {
   if (!rows.length) return `<p class="muted fine">${empty}</p>`
+  const stacked=headers.length>3
   return `<div class="stats-table" tabindex="0" role="region" aria-label="${title}">
-    <table aria-label="${title}"><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(([first, ...rest])=>`<tr><th scope="row">${esc(first)}</th>${rest.map(v=>`<td>${esc(number(v))}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <table class="${stacked?'stats-rows':''}" aria-label="${title}"><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(([first, ...rest])=>`<tr><th scope="row">${esc(first)}</th>${rest.map((v,i)=>`<td>
+      ${stacked?`<span aria-hidden="true">${headers[i+1]}</span>`:''}<span>${esc(number(v))}</span></td>`).join('')}</tr>`).join('')}</tbody></table>
   </div>`
 }
 function filters({admissions, filters}) {
@@ -139,7 +142,7 @@ function reportContent(report) {
        ${section(training.title,table(training),link('yonetim/egitimler','Eğitimler'))}
        ${section(budget.title,table(budget),link('organizasyon/butce','Bütçe'))}
      </div>
-     ${section(jury.title, table(jury),link('yonetim/oduller','Jüri ve ödüller'))}
+     ${section(jury.title, '<p class="muted fine">Jüri üyelerinin kendi takımlarına ait veya katkıda bulundukları oyunlar beklenen değerlendirme sayısına dahil edilmez.</p>'+table(jury),link('yonetim/oduller','Jüri ve ödüller'))}
      ${section(deliveries.title,table(deliveries),link('yonetim/teslimler','Teslimler'))}
      ${section(ranking.title,table(ranking, report.results ? 'Yayımlanmış sonuç yok.' : 'Sonuçlar henüz açıklanmadı.')+
        (awards.rows.length ? `<h3 class="adm-report-title">Ödüller</h3>${table(awards)}` : ''))}

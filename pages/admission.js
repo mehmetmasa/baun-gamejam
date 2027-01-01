@@ -2,6 +2,10 @@ import { api, download, session } from '../client.js'
 import { banner, dialog, esc, icon, refresh, toast } from '../core.js'
 
 const tracks = { programmer: 'Programlama', designer: 'Oyun tasarımı' }
+const optionalFields = {
+  github:'GitHub profili', portfolio:'Portfolyo', tools:'Teknoloji ve araçlar',
+  experience:'Oyun geliştirme deneyimi', motivation:'Katılım motivasyonu'
+}
 const states = {
   sent: 'İncelemede', invited: 'Davet edildi', accepted: 'Kesin kayıt', waitlist: 'Yedek',
   declined: 'Katılamıyor', rejected: 'Kabul edilmedi', expired: 'Davet süresi doldu'
@@ -115,7 +119,7 @@ function applicationFacts(a, rules) {
     <dl class="ar-facts">${facts.filter(([,v])=>v).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
     <div class="row">${a.transcript
       ? `<a href="${esc(download(a.transcript))}" class="btn small line" download>${icon('file-down',17)} Transkripti indir</a>`
-      : '<span class="muted fine">Bu kayıtta transkript yok. Öğrencilik doğrulaması için adayın belge eklemesi gerekiyor.</span>'}
+      : `<span class="muted fine">Bu kayıtta transkript dosyası bulunmuyor.${!a.verified && a.status==='sent' && !archived() ? ' Öğrencilik doğrulaması için adayın belge eklemesi gerekiyor.' : ''}</span>`}
       ${link(a.portfolio,'Portfolyo')}${link(a.github,'GitHub')}
       ${a.github ? '<button type="button" class="btn small line" data-github>GitHub verisini getir</button>' : ''}
     </div><p data-repos hidden class="fine" role="status"></p>`
@@ -123,7 +127,7 @@ function applicationFacts(a, rules) {
 
 function scoreForm(a, rules, editable) {
   const inputs = rules.criteria.map(({name,weight}, i) =>
-    field(name + ' · %' + weight, `<input type="number" min="0" max="100" required placeholder="0–100" name="rating" value="${esc(a.review?.ratings[i])}">`)).join('')
+    field(name + ' · %' + decimal(weight), `<input type="number" min="0" max="100" step="any" required placeholder="0–100" name="rating" value="${esc(a.review?.ratings[i])}">`)).join('')
   return `<form class="ar-group stack" data-score>
     <h3>Puanlarım</h3>
     <fieldset ${editable ? '' : 'disabled'} class="stack">
@@ -151,17 +155,22 @@ function bindForm(form, submit) {
   form.onsubmit = async ev => {
     ev.preventDefault()
     const alert = form.querySelector('[role=alert]')
-    const button = ev.submitter || form.querySelector('button:not([type=button])')
-    if (button.disabled) return
+    const region = form.closest('.ar-record') || form
+    if (region.hasAttribute('aria-busy')) return
     alert.hidden = true
-    button.disabled = true
+    region.setAttribute('aria-busy','true')
+    const buttons = region.querySelectorAll('button:not(:disabled)')
+    buttons.forEach(button => {button.disabled = true})
     try {
       await submit(new FormData(form))
     } catch (error) {
       alert.textContent = error.message
       alert.hidden = false
       alert.scrollIntoView({block:'nearest'})
-    } finally { button.disabled = false }
+    } finally {
+      region.removeAttribute('aria-busy')
+      buttons.forEach(button => {button.disabled = false})
+    }
   }
 }
 
@@ -223,7 +232,7 @@ function review(a, rules) {
   let modified = false
   bindForm(verify, async form => {
     const verified = form.has('verified')
-    await api(path + '/verify',{verified})
+    await api(path + '/verify',{verified,revision:a.revision})
     a.verified = verified
     modified = true
     setVerified(verified)
@@ -235,7 +244,7 @@ function review(a, rules) {
   modal.addEventListener('close', () => { if (modified && active === revision) refresh() }, {once:true})
   bindForm(scores, async form => {
     const review = {ratings:form.getAll('rating').map(Number),note:form.get('note').trim()}
-    await api(path + '/review', review)
+    await api(path + '/review', {...review,revision:a.revision})
     a.review = review
     modified = true
     unsavedScores = false
@@ -244,7 +253,7 @@ function review(a, rules) {
   if (decision) bindForm(decision, async form => {
     if (unsavedScores) throw Error('Karar vermeden önce puanlarını ve özel notunu kaydet.')
     if (verify.elements.verified.checked !== Boolean(a.verified)) throw Error('Önce öğrenci doğrulamasındaki değişikliği kaydet.')
-    await api(path + '/decision',{status:form.get('status'),reason:form.get('reason').trim()})
+    await api(path + '/decision',{status:form.get('status'),reason:form.get('reason').trim(),revision:a.revision})
     modified = false
     modal.close()
     refresh()
@@ -268,14 +277,14 @@ function rank() {
 }
 
 const textInput = (key, value) => `<input name="${key}" value="${esc(value)}" maxlength="120" required>`
-const numberInput = (key, value, min, max) => `<input name="${key}" value="${esc(value)}" type="number" min="${min}" max="${max}" step="1" required>`
+const numberInput = (key, value, min, max) => `<input name="${key}" value="${esc(value)}" type="number" min="${min}" max="${max}" step="any" required>`
 const remove = label => `<button class="mini-btn" type="button" aria-label="${label} sil" data-remove>${icon('trash-2',17)}</button>`
 const sections = {
   criteria:{
     max:12, min:1, add:'Ölçüt ekle',
     row:({name, weight})=>`<div class="ar-entry">
       ${field('Ölçüt adı',textInput('criterion',name))}
-      ${field('Ağırlık (%)',numberInput('weight',weight,1,100))}${remove('Ölçüt')}</div>`
+      ${field('Ağırlık (%)',numberInput('weight',weight,0.01,100))}${remove('Ölçüt')}</div>`
   },
   fields:{
     max:12, min:0, add:'Soru ekle',
@@ -316,8 +325,17 @@ function settingsForm(rules) {
         </div>
       </section>
       <section class="paper">
-        <h2>Başvuruya özel sorular</h2>
-        <p class="muted">Adaylar bu soruları kısa metinle yanıtlar. Başvuru alındıktan sonra mevcut soruların sırasını ve metnini koru.</p>
+        <h2>Başvuru alanları</h2>
+        <p class="muted">Öğrenci bilgileri, alan seçimi ve transkript her zaman zorunludur. Bu kamp için ek olarak zorunlu tutacağın alanları seç.</p>
+        <fieldset><legend>Ek zorunlu alanlar</legend>
+          <div class="ar-options">${Object.entries(optionalFields).map(([key,title])=>
+            `<label class="ar-check"><input type="checkbox" name="requiredField" value="${key}" ${rules.requiredFields.includes(key)?'checked':''}> ${title}</label>`
+          ).join('')}</div>
+        </fieldset>
+        <div class="ar-group stack">
+          <h3>Başvuruya özel sorular</h3>
+          <p class="muted">Adaylar bu soruları kısa metinle yanıtlar. Başvuru alındıktan sonra mevcut soruların sırasını ve metnini koru.</p>
+        </div>
         ${rows('fields',rules.fields)}
       </section>
       <section class="paper">
@@ -338,7 +356,7 @@ function editSettings(form) {
     const total = sum()
     const out = form.querySelector('output')
     out.textContent = 'Toplam %' + decimal(total)
-    out.toggleAttribute('data-invalid',total!==100)
+    out.toggleAttribute('data-invalid',Math.abs(total-100)>=1e-8)
   }
   const limits = group => {
     const key = group.dataset.repeat
@@ -367,10 +385,11 @@ function editSettings(form) {
   }
   const items = (key, map) => [...form.querySelectorAll('[data-repeat="'+key+'"]>.ar-entry')].map(map)
   bindForm(form, async fields => {
-    if (sum() !== 100) throw Error('Ölçüt ağırlıklarının toplamı %100 olmalı.')
+    if (Math.abs(sum()-100)>=1e-8) throw Error('Ölçüt ağırlıklarının toplamı %100 olmalı.')
     const next = {
       criteria:items('criteria',el=>({name:el.querySelector('[name=criterion]').value.trim(),weight:Number(el.querySelector('[name=weight]').value)})),
       fields:items('fields',el=>({label:el.querySelector('[name=label]').value.trim(),required:el.querySelector('[name=mandatory]').checked})),
+      requiredFields:fields.getAll('requiredField'),
       faculties:items('faculties',el=>({name:el.querySelector('[name=faculty]').value.trim(),departments:el.querySelector('[name=departments]').value.split('\n').map(d=>d.trim()).filter(Boolean)})),
       classBonus:Number(fields.get('classBonus')),priorBonus:Number(fields.get('priorBonus')),priorityYears:fields.getAll('year').map(Number)
     }

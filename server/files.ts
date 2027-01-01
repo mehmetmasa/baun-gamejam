@@ -28,6 +28,9 @@ function lookup(req:Request,id:string) {
 export function assertFile(req:Request,id:string,kind:Kind) {
   const file=lookup(req,id)
   check(file.user_id===req.user?.id && file.kind===kind,404,missing)
+  // An uploaded trailer may be shared by versions of its own team, but it
+  // must never become public via a separate album post or another team.
+  if (kind==='media') check(!submissionFileUsed(req.eventId,id),404,missing)
   return file
 }
 
@@ -42,6 +45,7 @@ function visible(req:Request,file:FileInfo):boolean {
     case 'sponsor':
       return owner || !!one('SELECT 1 FROM sponsors WHERE event_id=? AND logo=?',eventId,id)
     case 'media': {
+      if (submissionFileUsed(eventId,id)) return canReadSubmissionFile(req,id)
       const row=one('SELECT status,visibility FROM album_posts WHERE event_id=? AND file_id=?',eventId,id)
       if(!row) return owner
       const member=!!user?.roles.some(role=>role!=='aday')
@@ -154,7 +158,7 @@ export function purgeOrphans() {
     AND NOT EXISTS (SELECT 1 FROM lesson_materials WHERE file_id=f.id)
     AND NOT EXISTS (SELECT 1 FROM teams WHERE event_id=f.event_id AND logo=f.id)
     AND NOT EXISTS (SELECT 1 FROM sponsors WHERE event_id=f.event_id AND logo=f.id)
-    AND NOT EXISTS (SELECT 1 FROM submission_assets WHERE file_id=f.id)`,Date.now()-86400_000).changes)
+    AND NOT EXISTS (SELECT 1 FROM submission_file_links WHERE file_id=f.id)`,Date.now()-86400_000).changes)
 }
 
 export function install(router:Router) {

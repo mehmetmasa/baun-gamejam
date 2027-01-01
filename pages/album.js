@@ -54,7 +54,7 @@ export async function load(route,parts) {
   const filters = viewState().album || {}
   let result
   try {
-    result = await api((review?'/album/review?':'/album?')+query(review?{page:filters.page}:{...filters,archive}))
+    result = await api((review?'/album/review?':'/album?')+query(review?{page:filters.page,status:filters.status}:{...filters,archive}))
     const previous = session.events.find(e=>e.state==='archived' && e.id!==result.event?.id)
     if (previous && !review && !result.total && !filters.category && !filters.day && !filters.liked && result.event.state==='published') {
       result.preview = await api('/album?archive='+enc(previous.id))
@@ -78,20 +78,25 @@ function pages() {
 
 function moderation() {
   const frozen = isArchive()
+  const filters = {all:'Tümü',reported:'Bildirilenler',pending:'Onay bekleyenler',approved:'Albümde',rejected:'Geri çevrilenler'}
   return banner({eyebrow:esc(page.event.name)+' · Kamp albümü',title:'Gelen paylaşımlar',
     description:frozen?'Arşivdeki paylaşımlar salt okunur.':'Önce bildirimleri, ardından onay bekleyen paylaşımları incele.',
     actions:'<a class="btn sun" href="#/galeri">'+icon('images')+' Albüme dön</a>'})+
-    `<section class="wrap section stack al-review"><h2>Onay bekleyenler (${page.pending})</h2>
+    `<section class="wrap section stack al-review">
+    <div class="tabs al-moderation-tabs" role="group" aria-label="Paylaşım durumu">
+      ${Object.entries(filters).map(([key,title])=>`<button type="button" data-al="moderate" data-status="${key}"
+        aria-pressed="${key===(page.filters.status||'all')}">${title} (${page.counts[key]})</button>`).join('')}
+    </div>
     ${page.posts.map(item=>`<article class="paper al-review-item">
       <div>${media(item,{large:true})}</div>
       <div><p class="eyebrow">${esc(item.author)} · ${esc(item.date)} · ${labels[item.status]}</p>
-      <h3>${esc(item.title)}</h3><p>${esc(item.story)}</p>${tags(item)}
+      <h2>${esc(item.title)}</h2><p>${esc(item.story)}</p>${tags(item)}
       ${item.reports.map(r=>`<div class="al-flag"><strong>${r.text?'Yorum':'Paylaşım'} bildirimi</strong>
         <p>${esc(r.reason)}</p>${r.text?`<blockquote>“${esc(r.text)}”</blockquote>${frozen?'':`<button class="arrow" data-al="remove" data-id="${esc(item.id)}" data-comment="${r.commentId}">Yorumu kaldır</button>`}`:''}</div>`).join('')}
       </div>
       <div class="row">${frozen?'':Object.keys(labels).filter(s=>s!==item.status || (s==='approved' && item.reports.length))
         .map(s=>`<button data-al="review" data-id="${esc(item.id)}" data-state="${s}" class="btn small ${s==='approved'?'sun':'line'}">${s===item.status?'Bildirimleri kapat':{pending:'İncelemeye al',approved:'Yayımla',rejected:'Geri çevir'}[s]}</button>`).join('')}</div>
-    </article>`).join('') || '<p class="muted">Bu etkinlikte henüz paylaşım yok.</p>'}
+    </article>`).join('') || `<p class="muted" role="status">${page.counts.all?'Bu durumda paylaşım yok.':'Bu etkinlikte henüz paylaşım yok.'}</p>`}
     ${pages()}</section>`
 }
 
@@ -445,6 +450,7 @@ export function mount(root) {
     const {al,id,comment,state} = button.dataset
     try {
       if (al==='write') return await writePostcard(root)
+      if (al==='moderate') return filter({status:button.dataset.status})
       if (al==='dates') {
         const expanded = root.querySelector('.al-dates').classList.toggle('expanded')
         button.setAttribute('aria-expanded',expanded)

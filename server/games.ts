@@ -116,12 +116,50 @@ function ownTeam(eventId:string,userId:number):number|undefined {
   return one('SELECT team_id FROM team_members WHERE event_id=? AND user_id=?',eventId,userId)?.team_id
 }
 
-// A departed member is still credited on previously submitted versions.
-function conflicts(eventId:string,userId:number) {
-  return new Set(all<{id:number}>(`SELECT s.id FROM submissions s WHERE s.event_id=? AND s.final=1 AND (
-    EXISTS(SELECT 1 FROM submission_credits c WHERE c.submission_id=s.id AND c.user_id=?) OR
-    EXISTS(SELECT 1 FROM team_members m WHERE m.event_id=s.event_id AND m.team_id=s.team_id AND m.user_id=?))`,
-    eventId,userId,userId).map(row=>row.id))
+type JudgeProgress = {
+  id:number, name:string, done:number[], skipped:number[], pending:string[], locked:boolean
+}
+
+// A judge can be both a current team member and a credited former participant.
+// The same assignment matrix powers eligibility checks, reports and certificates.
+// Unique membership and credit keys keep each judge/game pair to a single row.
+export function juryProgress(eventId:string, judgeId?:number) {
+  const members=new Map<number,JudgeProgress>()
+  const byGame=new Map<number,{expected:number,reviewed:number}>()
+  let expected=0,reviewed=0
+  const rows=all<{id:number,name:string,game:number|null,title:string,skipped:number,done:number}>(`
+    SELECT r.user_id id,u.name,s.id game,s.title,
+      (c.user_id IS NOT NULL OR m.user_id IS NOT NULL) skipped,COALESCE(v.final,0) done
+    FROM roles r JOIN users u ON u.id=r.user_id AND u.active=1
+    LEFT JOIN submissions s ON s.event_id=r.event_id AND s.final=1
+    LEFT JOIN submission_credits c ON c.submission_id=s.id AND c.user_id=r.user_id
+    LEFT JOIN team_members m ON m.event_id=r.event_id AND m.team_id=s.team_id AND m.user_id=r.user_id
+    LEFT JOIN game_reviews v ON v.event_id=r.event_id AND v.submission_id=s.id AND v.judge_id=r.user_id
+    WHERE r.event_id=? AND r.role='juri' AND (? IS NULL OR r.user_id=?)
+    ORDER BY u.name,r.user_id,s.id`,eventId,judgeId??null,judgeId??null)
+  for(const row of rows) {
+    let member=members.get(row.id)
+    if(!member) {
+      member={id:row.id,name:row.name,done:[],skipped:[],pending:[],locked:false}
+      members.set(row.id,member)
+    }
+    if(row.game===null) continue
+    const game=byGame.get(row.game)??{expected:0,reviewed:0}
+    byGame.set(row.game,game)
+    if(row.done) member.locked=true
+    if(row.skipped) {
+      member.skipped.push(row.game)
+      continue
+    }
+    game.expected++
+    expected++
+    if(row.done) {
+      member.done.push(row.game)
+      game.reviewed++
+      reviewed++
+    } else member.pending.push(row.title)
+  }
+  return {judges:[...members.values()],byGame,expected,reviewed}
 }
 
 export function install(router:Router) {
@@ -175,9 +213,11 @@ export function install(router:Router) {
   })
 
   router.get('/jury',(req,res)=>{
-    const userId=judge(req), id=req.eventId, policy=juryPolicy(id), skipped=conflicts(id,userId)
-    const games=publicGames(id,true).filter(g=>!skipped.has(g.id))
+    const userId=judge(req), id=req.eventId, policy=juryPolicy(id)
+    const {byGame}=juryProgress(id,userId)
+    const games=publicGames(id,true).filter(g=>byGame.get(g.id)?.expected)
     const reviews=all(`SELECT submission_id,ratings,total,note,final FROM game_reviews WHERE event_id=? AND judge_id=?`,id,userId)
+      .filter(row=>byGame.get(row.submission_id)?.expected)
       .map(row=>({...row,ratings:JSON.parse(row.ratings),final:!!row.final}))
     res.json({games,reviews,policy,serverNow:Date.now(),closed:closed(req,policy)})
   })
@@ -187,9 +227,9 @@ export function install(router:Router) {
     const total=tx(()=>{
       const policy=juryPolicy(id)
       ensureOpen(req,policy)
-      const row=one('SELECT team_id FROM submissions WHERE event_id=? AND id=? AND final=1',id,input.submission)
-      check(row,404,'Kesinleşmiş teslim bulunamadı.')
-      check(!conflicts(id,userId).has(input.submission),403,'Kendi takımına puan veremezsin.')
+      const assignment=juryProgress(id,userId).byGame.get(input.submission)
+      check(assignment,404,'Kesinleşmiş teslim bulunamadı.')
+      check(assignment.expected,403,'Kendi takımına puan veremezsin.')
       check(JSON.stringify(input.criteria)===JSON.stringify(policy.criteria),409,'Ölçütler değişti. Puan kartını yenile.')
       const total=score(policy.criteria,input.ratings,input.final)
       const result=run(`INSERT INTO game_reviews(event_id,submission_id,judge_id,ratings,note,total,final,updated_at)
@@ -207,12 +247,10 @@ export function install(router:Router) {
   router.get('/jury/manage',(req,res)=>{
     requireRole(req,'organizator')
     const id=req.eventId, policy=juryPolicy(id)
-    const complete=all('SELECT judge_id,submission_id FROM game_reviews WHERE event_id=? AND final=1',id)
-    const judges=all(`SELECT u.id,u.name FROM users u JOIN roles r ON u.id=r.user_id WHERE r.event_id=?
-      AND r.role='juri' AND u.active=1 ORDER BY u.name`,id).map(j=>({
-        ...j,done:complete.filter(row=>row.judge_id===j.id).map(row=>row.submission_id),skipped:[...conflicts(id,j.id)]
-      }))
-    res.json({policy,locked:isLocked(id),closed:closed(req,policy),judges,candidates:eligible(id),...tally(id,policy,true)})
+    const {judges,expected,reviewed}=juryProgress(id)
+    const finished=closed(req,policy)
+    res.json({policy,locked:isLocked(id),closed:finished,judges,expected,reviewed,
+      candidates:eligible(id),...tally(id,policy,!finished)})
   })
   router.post('/jury/manage',(req,res)=>{
     requireRole(req,'organizator')

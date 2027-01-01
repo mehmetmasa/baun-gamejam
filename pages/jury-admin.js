@@ -15,23 +15,21 @@ const titleField = (title, value) => `<label class="field">${title}
 const remove = title => `<button type="button" class="mini-btn" data-remove aria-label="${title}" title="${title}">${icon('trash-2',17)}</button>`
 const add = (kind, title) => `<button class="arrow" type="button" data-add="${kind}">${icon('plus',17)} ${title}</button>`
 
-function report({judges,ranking,candidates,awards,closed,policy}) {
+function report({judges,ranking,candidates,awards,closed,policy,expected,reviewed}) {
   const members = new Set(judges.map(j=>j.id))
   const available = candidates.filter(c=>!members.has(c.id))
-  const assigned = j=>ranking.filter(g=>!j.skipped?.includes(g.submission_id))
-  const required = judges.reduce((sum,j)=>sum+assigned(j).length,0)
-  const completed = judges.reduce((sum,j)=>sum+assigned(j).filter(g=>j.done.includes(g.submission_id)).length,0)
   return `<div class="grid2">
     <section class="paper">
-      <div class="between"><h2>Jüri üyeleri</h2><span class="badge gold">${completed} / ${required} değerlendirme</span></div>
-      ${required ? `<progress value="${completed}" max="${required}" aria-label="Tamamlanan değerlendirmeler"></progress>` : ''}
+      <div class="between"><h2>Jüri üyeleri</h2><span class="badge gold">${reviewed} / ${expected} değerlendirme</span></div>
+      ${expected ? `<progress value="${reviewed}" max="${expected}" aria-label="Tamamlanan değerlendirmeler"></progress>` : ''}
       ${judges.map(j=>{
-        const missing = assigned(j).filter(g=>!j.done.includes(g.submission_id))
+        const count = j.done.length+j.pending.length
         return `<div class="between ja-judge"><div><strong>${esc(j.name)}</strong>
-          ${missing.length ? `<details class="fine"><summary>${missing.length} oyun bekliyor</summary>
-            ${missing.map(g=>esc(g.title)).join(' · ')}</details>` :
-            `<p class="fine muted">${assigned(j).length ? 'Tüm değerlendirmeler tamamlandı' : ranking.length ? 'Değerlendirebileceği oyun yok' : 'Oyun teslimi bekleniyor'}</p>`}</div>
-          ${!closed && !j.done.length ? `<button class="btn small line" data-revoke="${j.id}">Görevden al</button>` : ''}
+          ${j.pending.length ? `<details class="fine"><summary>${j.pending.length} ${closed?'oyun değerlendirilmedi':'oyun bekliyor'}</summary>
+            ${j.pending.map(name=>esc(name)).join(' · ')}</details>` :
+            !count && j.skipped.length ? '' : `<p class="fine muted">${count ? 'Tüm değerlendirmeler tamamlandı' : closed ? 'Oyun teslim edilmedi' : 'Oyun teslimi bekleniyor'}</p>`}
+          ${j.skipped.length ? `<p class="fine muted">${j.skipped.length} oyundan takım üyeliği veya katkı nedeniyle muaf.</p>` : ''}</div>
+          ${!closed && !j.locked ? `<button class="btn small line" data-revoke="${j.id}">Görevden al</button>` : ''}
         </div>`
       }).join('') || '<p class="muted">Henüz jüri üyesi atanmadı.</p>'}
       ${!closed && available.length ? `<form class="row ja-assign">
@@ -44,11 +42,12 @@ function report({judges,ranking,candidates,awards,closed,policy}) {
       <div class="between"><h2>${closed ? 'Sıralama' : 'Geçici sıralama'}</h2><button class="arrow" data-reload>${icon('refresh-cw',16)} Yenile</button></div>
       <p class="fine muted">Sonuçların açıklanma zamanı<br><strong>${dateText(policy.resultsAt)} · Türkiye saati</strong></p>
       <p class="fine muted">Jüri puanı, onaylanan değerlendirmelerin ortalamasıdır. Jüri ödülü için en az bir değerlendirme, halk ödülü için en az bir oy gerekir.</p>
-      ${ranking.length ? '<p class="fine muted">Bu listede tüm kesinleşmiş teslimler yer alır. Sonuç sayfasında yalnızca yayımlanan oyunlar yarışır.</p>' : ''}
+      ${closed ? '<p class="fine muted">Sıralama ve ödüller yalnızca yayımlanan oyunları kapsar.</p>' :
+        ranking.length ? '<p class="fine muted">Bu listede tüm kesinleşmiş teslimler yer alır. Sonuç sayfasında yalnızca yayımlanan oyunlar yarışır.</p>' : ''}
       ${ranking.length ? `<table><thead><tr><th>Oyun ve takım</th><th>Puan</th><th>Oy</th></tr></thead>
         <tbody>${ranking.map(g=>`<tr><th scope="row">${esc(g.title)}<div class="fine muted">${esc(g.team)}</div></th>
           <td>${g.total == null ? '—' : g.total.toLocaleString('tr-TR',{maximumFractionDigits:2})}</td><td>${g.votes}</td></tr>`).join('')}</tbody></table>` :
-        '<p class="muted">Henüz jüriye sunulan bir oyun yok.</p>'}
+        closed ? '<p class="muted">Yayımlanmış oyun yok.</p>' : '<p class="muted">Henüz jüriye sunulan bir oyun yok.</p>'}
       ${awards.map(a=>`<div class="ja-winner">${icon('award',23)}<div><span class="fine">${esc(a.name)}</span><br><strong>${esc(a.title)}</strong> · ${esc(a.team)}</div></div>`).join('')}
       <a class="arrow" href="#/yonetim/teslimler">Teslimleri incele ${icon('arrow-right',16)}</a>
     </section></div>`
@@ -211,7 +210,7 @@ export function mount(root) {
   }
   function assign(id,assign) {
     const member = (assign?data.candidates:data.judges).find(c=>c.id===id)
-    const message = assign ? `${member.name}, bu etkinliğin jüri üyesi olarak tüm oyunları değerlendirebilecek.`
+    const message = assign ? `${member.name} jüriye atanacak. Kendi takımının oyunlarına veya katkıda bulunduğu oyunlara puan veremeyecek.`
       : `${member.name} artık bu etkinlikte jüri üyesi olarak görev yapamayacak.`
     confirmAction(assign?'Jüri üyesi ata':'Görevden al',message,async()=>{
       await api('/jury/assign',{id,assign})

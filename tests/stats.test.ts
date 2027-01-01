@@ -90,3 +90,52 @@ test('CSV ve Excel dışa aktarımı formül benzeri metinleri veri olarak korur
   assert.match(xml,/&amp; &lt;Jam&gt;/)
   assert.match(xml,/ss:Type="Number">-12.5/)
 })
+
+test('Jüri ve takım raporları üye ile eski katkı sahibini birer kez muaf tutar', async () => {
+  const org=await as(8,'kis'), admin=await as(9,'kis')
+  const submission=one("SELECT id FROM submissions WHERE event_id='kis' AND final=1")!.id
+  async function checkTotals(judges:number,expected:number,reviewed:number) {
+    const {body:panel}=await org.get('/api/jury/manage').expect(200)
+    assert.equal(panel.judges.length,judges)
+    assert.equal(panel.expected,expected)
+    assert.equal(panel.reviewed,reviewed)
+    for (const view of ['summary','details']) {
+      const {body:{competition:c}}=await org.get('/api/stats').query({view}).expect(200)
+      assert.equal(c.judges,judges)
+      assert.equal(c.expected,expected)
+      assert.equal(c.reviewed,reviewed)
+      assert.equal(c.final,1)
+      for(const row of c.teams) {
+        assert.equal(row.expected,row.game?expected:0)
+        assert.equal(row.reviews,row.game?reviewed:0)
+      }
+    }
+    return panel
+  }
+  await admin.post('/api/auth/users').send({id:4,active:true,roles:['katilimci','juri']}).expect(200)
+  const member=await checkTotals(3,2,0)
+  const own=member.judges.find((j:{id:number})=>j.id===4)
+  assert.deepEqual(own.skipped,[submission])
+  assert.deepEqual(own.pending,[])
+  const judge=await as(7,'kis')
+  const card={submission,criteria:member.policy.criteria,ratings:[10,8,7,9],note:'Dengeli oynanış'}
+  await judge.post('/api/jury/review').send({...card,final:false}).expect(200)
+  await checkTotals(3,2,0)
+  await judge.post('/api/jury/review').send({...card,final:true}).expect(200)
+  await checkTotals(3,2,1)
+  await admin.post('/api/auth/users').send({id:4,active:true,roles:['egitmen']}).expect(200)
+  assert.ok(!one("SELECT 1 FROM team_members WHERE event_id='kis' AND user_id=4"))
+  await checkTotals(2,2,1)
+  await org.post('/api/jury/assign').send({id:4,assign:true}).expect(200)
+  const former=await checkTotals(3,2,1)
+  assert.deepEqual(former.judges.find((j:{id:number})=>j.id===4).skipped,[submission])
+  const prior=await as(4,'kis')
+  assert.deepEqual((await prior.get('/api/jury').expect(200)).body.games,[])
+  await prior.post('/api/jury/review').send({...card,final:true}).expect(403)
+  await org.post('/api/jury/assign').send({id:4,assign:false}).expect(200)
+  await org.post('/api/jury/assign').send({id:5,assign:true}).expect(200)
+  await checkTotals(3,3,1)
+  await org.post('/api/jury/assign').send({id:5,assign:false}).expect(200)
+  await (await as(13,'kis')).post('/api/jury/review').send({...card,final:true}).expect(200)
+  await checkTotals(2,2,2)
+})

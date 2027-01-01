@@ -4,6 +4,7 @@ import { PDFDocument } from 'pdf-lib'
 import { as } from './helper.ts'
 import { all, one, run } from '../server/base.ts'
 import { tickCertificates } from '../server/docs.ts'
+import { juryPolicy } from '../server/games.ts'
 
 test('Belge geçmişi ve kişisel PDF yalnız sahibine açılır. Doğrulama herkese açıktır.',async()=>{
   const visitor=await as(0)
@@ -30,6 +31,26 @@ test('Belge geçmişi ve kişisel PDF yalnız sahibine açılır. Doğrulama her
   assert.ok(pdf.getPage(0).getWidth()>pdf.getPage(0).getHeight())
   const kinds=all("SELECT DISTINCT role FROM certificates WHERE event_id='2026' ORDER BY role").map(x=>x.role)
   assert.deepEqual(kinds,['egitmen','juri','katilimci','odul','yardimci'])
+})
+
+test('Eğitmen ve yardımcı eşikleri ayrı kaydedilir ve yeni etkinliğe kopyalanır.',async()=>{
+  const admin=await as(9,'kis')
+  const settings=(await admin.get('/api/docs/manage').expect(200)).body.preferences
+  for(const patch of [{instructorMinimum:0},{assistantMinimum:101},{juryMinimum:1.9}]){
+    await admin.post('/api/docs/settings').send({...settings,...patch}).expect(422)
+  }
+  const revised={...settings,automatic:false,instructorMinimum:80,assistantMinimum:81,juryMinimum:70}
+  await admin.post('/api/docs/settings').send(revised).expect(200)
+  const {candidates}=(await admin.get('/api/docs/manage').expect(200)).body
+  assert.equal(candidates.find((c:{role:string})=>c.role==='egitmen').eligible,true)
+  assert.equal(candidates.find((c:{role:string})=>c.role==='yardimci').eligible,false)
+  const draft=(await admin.post('/api/events').send({source:'kis',name:'Yaz kampı',place:'Çağış Kampüsü',
+    start:'2098-06-08',end:'2098-06-15',deadline:'2098-05-21'}).expect(201)).body
+  const copy=await as(9,draft.id)
+  const copied=(await copy.get('/api/docs/manage').expect(200)).body
+  assert.deepEqual(copied.preferences,revised)
+  assert.equal(copied.documents.length,0)
+  await admin.post('/api/docs/settings').send(settings).expect(200)
 })
 
 test('Belge koşulları ve şablonlar etkinliğe özeldir. Otomatik düzenleme tekilleştirilir.', async()=>{
@@ -77,6 +98,33 @@ test('Belge koşulları ve şablonlar etkinliğe özeldir. Otomatik düzenleme t
   await attendee.get('/api/docs/pdf/'+code).expect(404)
   assert.equal(one("SELECT count(*) n FROM certificates WHERE event_id='kis' AND user_id=1")!.n,1)
   assert.equal(one("SELECT count(*) n FROM audit_log WHERE event_id='kis' AND action='certificates.revoke'")!.n,1)
+})
+
+test('Jüri belgesi yalnız izinli oyunların oranını ve ilan saatini dikkate alır',async()=>{
+  const admin=await as(9,'kis'), org=await as(8,'kis'), member=await as(1,'kis')
+  const payload={title:'Ada yolu',genre:'Bulmaca',engine:'Canvas',technologies:'JavaScript',
+    description:'Tekneyi kıyıya ulaştır.',controls:'Yön tuşlarıyla ilerle.',cover:'fener',
+    url:'https://example.test/ada',source:'https://example.test/source',baseVersion:0,
+    members:[1,2,3].map(id=>({id,duty:id===3?'Tasarım':'Programlama'}))}
+  const {body:{id}}=await member.post('/api/submissions').send(payload).expect(201)
+  await member.post('/api/submissions/'+id+'/final').send({}).expect(200)
+  await admin.post('/api/auth/users').send({id:4,active:true,roles:['katilimci','juri']}).expect(200)
+  const policy=juryPolicy('kis')
+  for(const uid of [4,7]){
+    const judge=await as(uid,'kis')
+    await judge.post('/api/jury/review').send({submission:id,criteria:policy.criteria,
+      ratings:[10,8,7,9],note:'Dengeli oynanış.',final:true}).expect(200)
+  }
+  const issued=()=>all("SELECT user_id FROM certificates WHERE event_id='kis' AND role='juri' ORDER BY user_id").map(row=>row.user_id)
+  tickCertificates()
+  assert.deepEqual(issued(),[])
+  run("INSERT OR REPLACE INTO game_policies(event_id,config) VALUES('kis',?)",JSON.stringify({...policy,resultsAt:Date.now()-1}))
+  tickCertificates()
+  assert.deepEqual(issued(),[4])
+  const prefs=(await org.get('/api/docs/manage').expect(200)).body.preferences
+  await org.post('/api/docs/settings').send({...prefs,juryMinimum:50}).expect(200)
+  tickCertificates()
+  assert.deepEqual(issued(),[4,7])
 })
 
 test('Kabul 22 · İptal edilen arşiv belgesi geçersizdir ve doğrulama kişisel veri döndürmez',async()=>{

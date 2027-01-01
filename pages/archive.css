@@ -36,6 +36,7 @@
 .ar-empty h2{font-size:1.65rem;margin-bottom:20px}
 
 /* Arşiv özeti */
+.ar-archive{--sun-depth:color-mix(in srgb,var(--sun) 68%,#073550);--sun-hover:color-mix(in srgb,var(--sun) 80%,white)}
 .ar-history{margin-bottom:36px}
 .ar-letter{display:grid;gap:6%;align-items:center;grid-template-columns:minmax(0,1fr) 44%;padding:0;overflow-wrap:anywhere}
 .ar-detail .ar-letter{margin-top:32px}
@@ -121,15 +122,14 @@
 .ar-archive .ar-caption{justify-content:flex-start;gap:10px;font-size:1rem}
 .ar-archive .ar-letter h2{font-size:clamp(2rem,4vw,3.8rem);line-height:1.04}
 .ar-archive[data-font=serif] .ar-letter h2{font-family:Georgia,serif}
-.ar-archive[data-font=display] .ar-letter h2{font-family:var(--font-display)}
+.ar-archive[data-font=display] .ar-letter h2{font-family:'Fraunces',Georgia,serif}
 .ar-archive .ar-letter p{white-space:pre-line}
 .ar-statistics{display:flex;justify-content:space-around;flex-wrap:wrap;gap:16px;margin-top:clamp(28px,4vw,52px);padding:24px 12px;border:1px dashed var(--line);border-radius:11px;background:color-mix(in srgb,var(--sun) 9%,var(--card))}
 .ar-statistics>div{display:flex;flex-direction:column-reverse;align-items:center;gap:2px;flex:1}
 .ar-statistics dd{font:700 clamp(1.75rem,3vw,2.4rem)/1.12 var(--font-ui);font-variant-numeric:tabular-nums}
 .ar-statistics dt{color:var(--muted);font-weight:600;font-size:.95rem}
 .ar-results{margin-top:30px;display:grid;grid-template-columns:1fr 2fr auto;align-items:start;gap:16px;padding-top:24px;border-top:1px dashed var(--line)}
-.ar-results ol{margin:0;padding:0 0 0 1.2em;line-height:1.7}
-.ar-results li::marker{font-weight:700}
+.ar-results ul{margin:0;padding:0;line-height:1.7;list-style:none}
 .ar-results li span{color:var(--muted);display:inline-block;margin-left:12px}
 .ar-people{display:grid;grid-template-columns:1.15fr 1fr;gap:clamp(26px,6vw,90px)}
 .ar-people>*,.ar-contributors>*{min-width:0}

@@ -1,19 +1,24 @@
 {
   "name": "jam-adasi",
   "type": "module",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
+    "build": "node scripts/build-client.mjs",
     "dev": "node --watch --import tsx server/index.ts",
     "start": "node --import tsx server/index.ts",
     "check": "tsc --noEmit",
     "test": "NODE_ENV=test node --import tsx --test tests/*.test.ts",
     "test:e2e": "NODE_ENV=test node --import tsx --test --test-concurrency=2 tests/*.e2e.* tests/*.browser.ts",
+    "test:tls": "NODE_ENV=test node --import tsx --test tests/*.integration.ts",
     "test:ui": "NODE_ENV=test node --import tsx scripts/ui-audit.mjs",
+    "test:contrast": "NODE_ENV=test node --import tsx scripts/footer-contrast.mjs",
     "test:performance": "NODE_ENV=test node --import tsx scripts/performance.ts",
+    "check:live": "node --import tsx scripts/check-live.ts",
+    "evaluation:prepare": "node --import tsx scripts/evaluation.ts",
     "backup": "node --import tsx scripts/backup.ts",
     "restore": "node --import tsx scripts/restore.ts"
   },

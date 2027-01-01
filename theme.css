@@ -1,3 +1,4 @@
+html.changing-theme,html.changing-theme *,html.changing-theme *::before,html.changing-theme *::after{transition:none!important}
 /* Each event shares a light paper and a dark harbour palette. */
 html[data-font=serif] .pano-text h1,html[data-font=serif] .hm-intro h2{font-family:var(--font-display)}
 @media screen{

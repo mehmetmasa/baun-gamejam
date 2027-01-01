@@ -6,7 +6,8 @@ import { ZodError } from 'zod'
 import helmet from 'helmet'
 import { rateLimit } from 'express-rate-limit'
 import { MulterError } from 'multer'
-import { db, demo, production, all, one, run, tx, event, check, ApiError, type EventRow } from './base.ts'
+import {checkDatabaseMode,publicOrigin} from './environment.ts'
+import { db, demo, production, evaluation, all, one, run, tx, event, check, ApiError, type EventRow } from './base.ts'
 import * as auth from './auth.ts'
 import * as alerts from './alerts.ts'
 import * as events from './events.ts'
@@ -23,6 +24,7 @@ import * as ops from './ops.ts'
 import * as stats from './stats.ts'
 import { snapshotStaff } from './archive.ts'
 
+const origin=publicOrigin(process.env.PUBLIC_URL)
 const root=fileURLToPath(new URL('../',import.meta.url))
 const migrations=join(root,'server','migrations')
 const modules=[events,auth,alerts,admission,learn,pay,teams,submission,games,album,docs,ops,stats,files]
@@ -35,14 +37,16 @@ tx(()=>{
     run('INSERT INTO migrations VALUES(?,?)',name,Date.now())
   }
   for(const module of modules) module.install(api)
-  const hasDemo=one("SELECT 1 FROM migrations WHERE name='demo'")
-  if(!one('SELECT id FROM events LIMIT 1')) {
-    if(demo) {
+  const marker=demo?'demo':evaluation?'evaluation':null
+  const saved=one("SELECT name FROM migrations WHERE name IN ('demo','evaluation')")?.name ?? null
+  if(!one('SELECT id FROM events LIMIT 1') && !saved) {
+    if(marker) {
       for(const module of modules) module.seed()
       snapshotStaff('2026')
-      run("INSERT INTO migrations VALUES('demo',?)",Date.now())
+      run("INSERT INTO migrations VALUES(?,?)",marker,Date.now())
     } else events.seedStarter()
-  } else if(!!hasDemo!==demo) throw new Error('Canlı ve örnek veriler için farklı DATABASE_PATH kullanın.')
+  }
+  checkDatabaseMode(db)
 })
 
 export const app=express()
@@ -70,7 +74,6 @@ app.get(['/','/index.html','/styles.css','/theme.css','/core.js','/client.js','/
 app.use('/assets',express.static(join(root,'assets'),{index:false,maxAge:'1h'}))
 app.use('/pages',express.static(join(root,'pages'),{index:false}))
 app.get('/api/health',(_req,res)=>{res.json({ok:!!one('SELECT 1')})})
-const origin=process.env.PUBLIC_URL?new URL(process.env.PUBLIC_URL).origin:''
 app.use('/api',rateLimit({windowMs:60_000, limit:process.env.NODE_ENV==='test'?5000:360,
   standardHeaders:'draft-7',legacyHeaders:false,message:{message:'Çok fazla istek. Lütfen bir dakika bekle.'}}),
   (req,res,next)=>{
@@ -102,7 +105,7 @@ app.get('/api/session',(req,res)=>{
   const available=rows.map(row=>({...row,config:events.publicConfig(row)}))
   const current=available.find(row=>row.id===req.eventId)
   check(current,404,'Etkinlik bulunamadı.')
-  res.json({user:req.user,event:current,events:available,config:current.config,demo,
+  res.json({user:req.user,event:current,events:available,config:current.config,demo,evaluation,
     unread:req.user?alerts.unread(req.eventId,req.user.id):0})
 })
 app.use('/api',api)

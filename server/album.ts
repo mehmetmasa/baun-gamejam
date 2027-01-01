@@ -9,6 +9,7 @@ const categories = z.enum(['Ada hayatı', 'Atölye', 'Game Jam'])
 const memberRoles = ['katilimci', 'egitmen', 'yardimci', 'juri', 'organizator']
 const number = z.number().int().positive()
 const page = z.coerce.number().int().min(1).max(100000).default(1)
+const lastAvailablePage = (requested:number,total:number) => Math.min(requested,Math.max(1,Math.ceil(total/pageSize)))
 const archive = z.string().min(1).max(100).optional()
 type AlbumEvent = Pick<EventRow,'id'|'name'|'start'|'end'|'state'>
 interface Post {
@@ -132,9 +133,10 @@ export function install(router:Router) {
     }
     const where = terms.join(' AND ')
     const total = one(`SELECT count(*) n FROM album_posts p WHERE ${where}`,...values)!.n
+    const current = lastAvailablePage(query.page,total)
     const posts = all<Post>(`${projection} WHERE ${where} ORDER BY p.created_at DESC,p.id LIMIT ? OFFSET ?`,
-      viewer,...values,pageSize,(query.page-1)*pageSize)
-    res.json({posts:posts.map(p=>card(p,album.publicOnly)),total,page:query.page,pageSize,
+      viewer,...values,pageSize,(current-1)*pageSize)
+    res.json({posts:posts.map(p=>card(p,album.publicOnly)),total,page:current,pageSize,
       event:{id:album.id,name:album.name,start:album.start,end:album.end,state:album.state}})
   })
 
@@ -150,15 +152,22 @@ export function install(router:Router) {
 
   router.get('/album/review',(req,res)=>{
     const user = requireRole(req,'organizator')
-    const current = page.parse(req.query.page)
-    const summary = one(`SELECT count(*) total,count(*) FILTER(WHERE status='pending') pending FROM album_posts WHERE event_id=?`,req.eventId)!
-    const rows = all<Post>(`${projection} WHERE p.event_id=? ORDER BY
-      EXISTS(SELECT 1 FROM album_reports WHERE post_id=p.id AND resolved_at IS NULL) DESC,
-      p.status='pending' DESC,p.created_at DESC,p.id LIMIT ? OFFSET ?`,user.id,req.eventId,pageSize,(current-1)*pageSize)
+    const status = z.enum(['all','reported','pending','approved','rejected']).default('all').parse(req.query.status)
+    const reported = 'EXISTS(SELECT 1 FROM album_reports WHERE post_id=p.id AND resolved_at IS NULL)'
+    const counts = one<Record<string,number>>(`SELECT count(*) AS 'all',count(*) FILTER(WHERE ${reported}) reported,
+      count(*) FILTER(WHERE p.status='pending') pending,count(*) FILTER(WHERE p.status='approved') approved,
+      count(*) FILTER(WHERE p.status='rejected') rejected FROM album_posts p WHERE p.event_id=?`,req.eventId)!
+    const total = counts[status]
+    const current = lastAvailablePage(page.parse(req.query.page),total)
+    const filter = status==='all'?'':status==='reported'?' AND '+reported:' AND p.status=?'
+    const params = status==='all'||status==='reported'?[]:[status]
+    const rows = all<Post>(`${projection} WHERE p.event_id=?${filter} ORDER BY
+      ${reported} DESC,p.status='pending' DESC,p.created_at DESC,p.id LIMIT ? OFFSET ?`,
+      user.id,req.eventId,...params,pageSize,(current-1)*pageSize)
     const reports = rows.length ? all<Report>(`SELECT r.post_id,r.comment_id commentId,r.reason,c.text FROM album_reports r
       LEFT JOIN album_comments c ON c.id=r.comment_id WHERE r.resolved_at IS NULL
       AND r.post_id IN (${rows.map(()=>'?').join(',')}) ORDER BY r.created_at`,...rows.map(p=>p.id)) : []
-    res.json({...summary,page:current,pageSize,posts:rows.map(p=>({...card(p,false),reports:reports.filter(r=>r.post_id===p.id)}))})
+    res.json({counts,total,pending:counts.pending,page:current,pageSize,posts:rows.map(p=>({...card(p,false),reports:reports.filter(r=>r.post_id===p.id)}))})
   })
 
   router.get('/album/:id',(req,res)=>{

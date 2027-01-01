@@ -219,14 +219,14 @@ input[readonly],input[disabled],select[disabled]{background:var(--sand)}
 }
 :is(.direct-nav a,.sea-tools .sign-in,.rolebar a):hover:after{opacity:.72}
 :is(.direct-nav a,.sea-tools .sign-in,.rolebar a):is([aria-current],:focus-visible):after{opacity:1}
-.sea-tools{gap:10px;justify-content:flex-end}
-.sea-tools>*{justify-content:center;min-height:var(--tap);font-size:.9375rem;font-weight:700;gap:7px;white-space:nowrap}
+.sea-tools{gap:6px;justify-content:flex-end}
+.sea-tools>*{flex:none;justify-content:center;min-height:var(--tap);font-size:.9375rem;font-weight:700;gap:7px;white-space:nowrap}
 .sea-tools :is(.nav-action,.user-journal){
  background:var(--ink);color:var(--card);border-radius:100px;padding-inline:12px;
  min-width:146px;transition:background-color .15s
 }
 .sea-tools .user-journal{min-width:120px}
-.sea-tools .sign-in{margin-right:6px}
+.sea-tools .sign-in{margin-right:2px}
 .sea-tools :is(.nav-action,.user-journal):hover{background:var(--hover)}
 .sea-tools :is(button,.mail-bell),.menu-context [data-theme]{
  width:var(--tap);height:var(--tap);display:grid;place-items:center;position:relative;
@@ -333,14 +333,31 @@ input[readonly],input[disabled],select[disabled]{background:var(--sand)}
 #footer{background:var(--ink) url(assets/paper.svg);color:var(--card);position:relative;margin-top:0;padding:0 0 28px}
 #footer>.wrap{padding-top:46px}
 .footer-invite{position:relative;isolation:isolate;color:var(--paper);background:var(--ink)}
-.footer-invite::before{content:'';position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,var(--ink) max(18%,100% - 1300px),color-mix(in srgb,var(--ink) 93%,transparent) max(29%,100% - 1090px),color-mix(in srgb,var(--ink) 13%,transparent) max(65%,100% - 650px)),linear-gradient(transparent 62%,var(--ink) 100%),var(--art-footer) 100% 47% / min(83%,1320px) auto no-repeat}
+/* Keep the date and venue legible over the lightest parts of any cover. */
+.footer-invite::before{
+ content:'';position:absolute;z-index:-1;inset:0;
+ background:
+  linear-gradient(90deg,var(--ink) max(18%,100% - 1300px),
+   color-mix(in srgb,var(--ink) 93%,transparent) max(29%,100% - 1090px),
+   color-mix(in srgb,var(--ink) 71%,transparent) max(40%,475px,100% - 960px),
+   color-mix(in srgb,var(--ink) 13%,transparent) max(65%,620px,100% - 650px)),
+  linear-gradient(transparent 62%,var(--ink) 100%),
+  var(--art-footer) 100% 47% / min(83%,1320px) auto no-repeat
+}
 .footer-invite>.wrap{padding-block:clamp(40px,4vw,65px) 25px}
 .footer-invite h2{font-size:clamp(1.95rem,3.1vw,3rem)}
 .footer-invite p{font-size:1rem;margin:9px 0 19px;font-weight:500;line-height:1.55}
 .footer-invite .btn{font-size:var(--label)}
 @media(max-width:840px){.footer-invite::before{background-size:auto,auto,cover;background-position:center,center,70% 50%}}
 @media(max-width:620px){
- .footer-invite::before{background:linear-gradient(85deg,color-mix(in srgb,var(--ink) 93%,transparent) 5%,color-mix(in srgb,var(--ink) 53%,transparent) 59%,color-mix(in srgb,var(--ink) 8%,transparent)),linear-gradient(transparent 45%,var(--ink) 100%),var(--art-footer) 60% 48% / cover}
+ .footer-invite::before{
+  background:
+   linear-gradient(90deg,color-mix(in srgb,var(--ink) 93%,transparent) 5%,
+    color-mix(in srgb,var(--ink) 71%,transparent) min(84%,280px),
+    color-mix(in srgb,var(--ink) 8%,transparent) min(100%,435px)),
+   linear-gradient(transparent 45%,var(--ink) 100%),
+   var(--art-footer) 60% 48% / cover
+ }
  .footer-invite>.wrap{padding-block:38px 23px}
  .footer-invite h2{font-size:clamp(1.72rem,7.3vw,2.1rem)}
  .footer-invite p{max-width:24ch;font-size:.93rem;margin:8px 0 16px}

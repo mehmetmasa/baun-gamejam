@@ -1,9 +1,11 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import {createHash, randomBytes} from 'node:crypto'
+import {encode, matches} from './password.ts'
+import {evaluationHashes} from './evaluation.ts'
 import type { Request, Response, Router } from 'express'
 import { z } from 'zod'
 import { queueSecret } from './alerts.ts'
 import { canRemoveJudge } from './games.ts'
-import { db, all, one, run, tx, check, audit, event, requireRole, production, demo, type User } from './base.ts'
+import { db, all, one, run, tx, check, audit, event, requireRole, production, demo, evaluation, type User } from './base.ts'
 
 const cookie = production ? '__Host-ada' : 'ada_session'
 const hour = 3_600_000
@@ -17,31 +19,19 @@ const tokenField = z.string().regex(/^[\w-]{43}$/)
 const idField = z.number().int().positive()
 const token = () => randomBytes(32).toString('base64url')
 const digest = (value:string) => createHash('sha256').update(value).digest('hex')
-const domainList = (process.env.STUDENT_DOMAINS || 'ogr.balikesir.edu.tr,balikesir.edu.tr')
+const domainList = (process.env.STUDENT_DOMAINS || (production?'':'ogr.balikesir.edu.tr,balikesir.edu.tr'))
   .split(',').map(d => d.trim().toLowerCase()).filter(Boolean)
 
-export function studentEmail(email:string): boolean {
+export function studentEmail(email:string, userId?:number): boolean {
   const valid = emailAddress.safeParse(email)
   if (!valid.success) return false
   const domain = valid.data.split('@')[1]
-  return domainList.includes(domain) || (demo && domain === 'example.test')
-}
-
-function derive(password:string, salt:string) {
-  return new Promise<Buffer>((resolve,reject) => {
-    scrypt(password, salt, 64, {N:32768, r:8, p:3, maxmem:64 * 1024 * 1024},
-      (err, result) => err ? reject(err) : resolve(result))
-  })
-}
-async function encode(password:string) {
-  const salt = randomBytes(16).toString('hex')
-  return ['scrypt-v1', salt, (await derive(password,salt)).toString('hex')].join('$')
-}
-async function matches(password:string, encoded?:string) {
-  // Always derive a key, including for nonexistent or pending accounts.
-  const [scheme, salt, key] = (encoded || '').split('$')
-  const result = await derive(password, salt || '0'.repeat(32))
-  return scheme === 'scrypt-v1' && key?.length === 128 && timingSafeEqual(result, Buffer.from(key,'hex'))
+  if(domain === 'example.test') {
+    // Only the two pre-verified sample applicants may use this reserved domain.
+    // The registration route never supplies a signed-in user ID.
+    return demo || (evaluation && (userId===10 || userId===18) && valid.data==='user'+userId+'@example.test')
+  }
+  return domainList.includes(domain)
 }
 
 type Account = {id:number, name:string, email:string, avatar:number, admin:number}
@@ -85,6 +75,10 @@ function startSession(req:Request,res:Response,id:number) {
 function revoke(id:number) {
   run('DELETE FROM auth_sessions WHERE user_id=?',id)
   run('DELETE FROM auth_keys WHERE user_id=?',id)
+  run('UPDATE admission_memberships SET activation_hash=NULL WHERE application_id IN (SELECT id FROM applications WHERE user_id=?)',id)
+  run("DELETE FROM mail_outbox WHERE user_id=? AND private=1 AND subject=''",id)
+  run(`UPDATE mail_outbox SET body='', expires_at=min(expires_at,?)
+       WHERE user_id=? AND private=1 AND subject<>'' AND status<>'sent'`,Date.now(),id)
 }
 
 // Persist both per-address and per-network budgets. Increment before asynchronous
@@ -357,7 +351,8 @@ export async function bootstrapAdmin() {
 }
 
 export function seed() {
-  if(!demo) return
+  if(!demo && !evaluation) return
+  const hashes=evaluation ? evaluationHashes(process.env.EVALUATION_HASHES) : null
   const examples:[string,string,number][] = [
     ['Deniz Kaya','katilimci',1],['Ege Akın','katilimci',2],['İdil Şen','katilimci',3],
     ['Mert Yalçın','katilimci',4],['Selin Acar','egitmen',5],['Can Eren','yardimci',6],
@@ -366,12 +361,16 @@ export function seed() {
     ['Bora Altan','juri',1],['Mira Boz','organizator',5],
     ['Derya Can','katilimci',1],['Cem Çelik','katilimci',4],['Sıla Akın','katilimci',3],
   ]
+  if(evaluation) examples.push(['Seda Kılıç','aday',4])
   examples.forEach(([name,role,avatar],index)=>{
     const id = index+1
+    // Real administration always uses bootstrapAdmin, never a sample password.
+    if(evaluation && role==='yonetici') return
+    const password=hashes?.[String(id)] || ''
     run(`INSERT INTO users(id,name,email,password,active,avatar,admin,verified,created_at)
-         VALUES(?,?,?,'',1,?,?,1,?)`,id,name,'user'+id+'@example.test',avatar,Number(role==='yonetici'),Date.now())
+         VALUES(?,?,?,?,1,?,?,1,?)`,id,name,'user'+id+'@example.test',password,avatar,Number(role==='yonetici'),Date.now())
     if(role!=='yonetici') {
-      for (const eventId of id>14?['2026']:['2027','kis','2026'])
+      for (const eventId of id===18?['2027']:id>14?['2026']:['2027','kis','2026'])
         run('INSERT INTO roles(event_id,user_id,role) VALUES(?,?,?)',eventId,id,role)
     }
   })

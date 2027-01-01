@@ -33,6 +33,8 @@
 .sb-shots img{border-radius:8px;aspect-ratio:16/9;object-fit:cover;width:100%}
 .sb-play{width:min(94%,1060px);padding:clamp(12px,2.4vw,25px);max-height:96dvh}
 .sb-play iframe{display:block;width:100%;aspect-ratio:16/10;max-height:70dvh;border:0;border-radius:7px;background:white}
+.sb-play video{display:block;width:100%;aspect-ratio:16/9;max-height:70dvh;border-radius:8px;background:#081926;object-fit:contain}
+.sb-play .modal-top h2{overflow-wrap:anywhere;min-width:0}
 .sb-play p{margin-top:13px}
 @media(max-width:980px){
   .sb-columns{grid-template-columns:minmax(0,1fr)}

@@ -161,7 +161,8 @@ function plannerRows(data,date) {
     previous = item.day;
     const type = item.lesson?'lesson':'activity';
     const day = dateValue(item.day);
-    const locked = item.id===null ? 'Yarışma takvimine bağlı' : item.finalized ? 'Yoklama tamamlandı' : item.open ? 'Yoklama açık' : '';
+    const locked = item.id===null ? 'Yarışma takvimine bağlı' : item.finalized ? 'Yoklama tamamlandı' : item.open ? 'Yoklama açık' :
+      item.editLock==='attendance' ? 'Yoklama kaydı var' : item.editLock==='pay' ? 'Hakediş kaydı var' : '';
     return `${header?`<h3 class="sc-daylabel">${calendarDate.format(day)} · ${weekday.format(day)}</h3>`:''}
       <article class="sc-entry">
         <time>${esc(item.time.replace(':','.'))}</time>

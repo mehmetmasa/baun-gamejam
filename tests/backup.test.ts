@@ -25,7 +25,9 @@ test('WAL yedeği dosyaları kapsar, geri yükleme önceki kayıtları saklar ve
     before.exec(`PRAGMA journal_mode=WAL;
       UPDATE events SET name='Yedekteki ad' WHERE id='2027';
       INSERT INTO auth_sessions VALUES('deneme',1,9999999999999);
-      INSERT INTO auth_keys VALUES('eski',1,9999999999999);`)
+      INSERT INTO auth_keys VALUES('eski',1,9999999999999);
+      INSERT INTO admission_memberships(application_id,activation_hash,created_at)
+      SELECT id,lower(hex(randomblob(32))),123 FROM applications WHERE event_id='2027' AND user_id=10;`)
     transcript=before.prepare("SELECT content FROM files WHERE kind='transcript'").get()!.content
     const saved=exec(save)
     assert.equal(saved.status,0,saved.stderr)
@@ -47,6 +49,7 @@ test('WAL yedeği dosyaları kapsar, geri yükleme önceki kayıtları saklar ve
     assert.equal(previous.prepare(query).get()!.name,'Yeni ad')
     assert.equal(after.prepare(query).get()!.name,'Yedekteki ad')
     assert.deepEqual(after.prepare("SELECT content FROM files WHERE kind='transcript'").get()!.content,transcript)
+    assert.equal(after.prepare('SELECT count(*) n FROM admission_memberships WHERE activation_hash IS NOT NULL').get()!.n,0)
     for (const table of ['auth_sessions','auth_keys'])assert.equal(after.prepare('SELECT 1 FROM '+table).get(),undefined)
   } finally {after.close();previous.close()}
   assert.deepEqual(readFileSync(archive),bytes)

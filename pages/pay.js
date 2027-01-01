@@ -40,22 +40,20 @@ const button = (r,action,label,primary=false)=>`<button type="button" class="btn
 function lesson(r) {
   const manager = allowed(r)
   const pending = r.status==='pending'
-  const started = Date.parse(r.day+'T'+r.time+'+03:00')<=Date.now()
   const primary = pending && r.minutes!==null && r.rate!==null && manager
   const controls = []
   if(pending && editable()) {
-    if(started) controls.push(button(r,'actual',r.minutes===null?'Süre bildir':'Süreyi değiştir',!primary))
+    if(r.canReport) controls.push(button(r,'actual',r.minutes===null?'Süre bildir':'Süreyi değiştir',!primary))
     if(manager) controls.push(button(r,'override','Ders tarifesi'))
     if(primary) controls.push(button(r,'approve','Onayla',true))
   }
   if(manager && r.status==='approved') controls.push(button(r,'correct','Süreyi düzelt'),button(r,'paid','Ödeme kaydet',true))
   if(ledger.manager) controls.push(button(r,'history',icon('history',16)+' Geçmiş'))
-  const status = pending && r.minutes===null ? (started?'Süre bekleniyor':'Planlandı') : stateName[r.status]
   return `<article class="pay-line">
     <div class="pay-lesson">
       <span class="muted fine"><time datetime="${esc(r.day)}">${date(r.day)}</time> · ${esc(r.time)} · ${title(r.role)}</span>
       <h3>${esc(r.title)}</h3>
-      <span class="badge ${r.status==='approved'?'gold':''}" data-status="${r.status}">${status}</span>
+      <span class="badge ${r.status==='approved'?'gold':''}" data-status="${r.status}">${esc(r.statusLabel)}</span>
     </div>
     <dl class="pay-facts">
       <div><dt>Planlanan</dt><dd>${duration(r.planned)}</dd></div>
@@ -68,40 +66,46 @@ function lesson(r) {
   </article>`
 }
 
-function person(rows,filter) {
-  const selected = rows.filter(r=>!filter||r.status===filter)
-  if(!selected.length) return ''
+function person(rows) {
   const first = rows[0], locked = rows.filter(r=>r.status!=='pending')
   const assignments = [...new Map(rows.map(r=>[r.role,r])).values()]
   return `<section class="paper pay-person">
     <header class="between"><div class="row">
       <img src="assets/avatar-${Number(first.avatar)||1}.webp" width="48" height="48" alt="">
       <div><h2>${esc(first.name)}</h2>
-      <p class="fine muted">${rows.length} oturum · ${duration(sum(rows,'planned'))} planlandı</p></div>
+      <p class="fine muted">${rows.length} oturum · ${duration(sum(rows,'planned'))} planlandı · ${duration(sum(rows,'minutes'))} bildirildi</p></div>
     </div>
     <div class="pay-sum"><strong>${money(sum(locked,'amount'))}</strong><p class="fine muted">${duration(sum(locked,'minutes'))} onaylandı</p></div></header>
     ${assignments.map(r=>`<div class="between pay-rate">
       <span>${title(r.role)} · Kişi tarifesi <b>${money(r.defaultRate)}${r.defaultRate===null?'':' / saat'}</b></span>
       ${allowed(r)?button(r,'rate',icon('pencil',15)+' Tarifeyi düzenle'):''}
     </div>`).join('')}
-    ${selected.map(lesson).join('')}
+    ${rows.map(lesson).join('')}
   </section>`
 }
 
-function list() {
+function selection() {
   const {payStatus='',payPerson=''} = viewState()
+  const rows=ledger.rows.filter(r=>(!payPerson||String(r.userId)===payPerson)&&(!payStatus||r.status===payStatus))
+  const params=new URLSearchParams({event:session.event.id})
+  if(payStatus)params.set('status',payStatus)
+  if(payPerson)params.set('userId',payPerson)
+  return {rows,download:'/api/pay.csv?'+params}
+}
+
+function list(rows) {
   const groups = new Map()
-  for (const r of ledger.rows) {
-    if(payPerson && String(r.userId)!==payPerson) continue
+  for (const r of rows) {
     if(!groups.has(r.userId)) groups.set(r.userId,[])
     groups.get(r.userId).push(r)
   }
-  return [...groups.values()].map(rows=>person(rows,payStatus)).join('') ||
+  return [...groups.values()].map(person).join('') ||
     '<p class="muted">Bu seçimle eşleşen bir ödeme kaydı yok.</p>'
 }
 
 export function render() {
   const {manager,rows} = ledger
+  const selected = selection()
   const people = [...new Map(rows.map(r=>[r.userId,r.name]))]
   const {payStatus='',payPerson=''} = viewState()
   const filters = `<div class="between pay-filters"><div class="tabs" aria-label="Ödeme durumu" role="group">
@@ -109,15 +113,15 @@ export function render() {
   </div>${people.length>1?`<select aria-label="Eğitmen" data-pay-select><option value="">Tüm eğitmenler</option>
     ${people.map(([id,name])=>`<option value="${id}" ${String(id)===payPerson?'selected':''}>${esc(name)}</option>`).join('')}
   </select>`:''}</div>`
-  const tools=manager && rows.length?`<a class="btn line" href="/api/pay.csv?event=${encodeURIComponent(session.event.id)}" download>${icon('download',18)} CSV indir</a>
+  const tools=manager && rows.length?`<a class="btn line" data-pay-export href="${esc(selected.download)}" download>${icon('download',18)} CSV indir</a>
     <button class="btn" type="button" data-pay-print>${icon('printer',18)} Yazdır</button>`:''
   return banner({
     title:manager?'Eğitmen hakedişleri':'Hakedişlerim',
     eyebrow:esc(session.event.name),
-    description:manager?'Gerçekleşen ders sürelerini onayla ve ödemeleri kaydet. Toplamlar etkinliğin tüm onaylı derslerini içerir.':'Gerçekleşen süreyi bildir. Onaylanan derslerin ücretini ve ödeme tarihini buradan takip edebilirsin.',
+    description:manager?'Gerçekleşen ders sürelerini onayla ve ödemeleri kaydet. Toplamlar ve raporlar seçtiğin filtrelere göre güncellenir.':'Gerçekleşen süreyi bildir. Onaylanan derslerin ücretini ve ödeme tarihini buradan takip edebilirsin.',
     actions:tools
   })+`<div class="wrap section stack pay-page">
-    ${rows.length?`${totals(rows)}${filters}<div class="stack" data-pay-list aria-live="polite">${list()}</div>`:
+    ${rows.length?`<div data-pay-totals>${totals(selected.rows)}</div>${filters}<div class="stack" data-pay-list aria-live="polite">${list(selected.rows)}</div>`:
       `<div class="paper stack"><h2>Henüz eğitim ataması yok</h2><p class="muted">Derslere eğitmen atandığında ücret ve süre kayıtları burada görünecek.</p>
        <div><a class="arrow" href="#/${manager?'yonetim/egitimler':'program'}">Eğitim programı ${icon('arrow-right',18)}</a></div></div>`}
   </div>`
@@ -210,7 +214,11 @@ export function mount(root) {
   const select=root.querySelector('[data-pay-select]')
   const update=changes=>{
     keepView(changes)
-    root.querySelector('[data-pay-list]').innerHTML=list()
+    const selected=selection()
+    root.querySelector('[data-pay-totals]').innerHTML=totals(selected.rows)
+    root.querySelector('[data-pay-list]').innerHTML=list(selected.rows)
+    const download=root.querySelector('[data-pay-export]')
+    if(download)download.href=selected.download
   }
   if(select) select.onchange=()=>update({payPerson:select.value})
   root.addEventListener('click',e=>{

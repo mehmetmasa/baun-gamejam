@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {as} from './helper.ts'
 import {all,one,run} from '../server/base.ts'
 import {notify,queueSecret,tick,unread} from '../server/alerts.ts'
-import {deliverMail} from '../server/alerts-mail.ts'
+import {cancelActivationMail,deliverMail} from '../server/alerts-mail.ts'
 import {reminders} from '../server/alerts-reminders.ts'
 import {juryPolicy} from '../server/games.ts'
 
@@ -36,6 +36,9 @@ test('04 · SMTP kesintisinde davet korunur, yeniden deneme daveti çoğaltmadan
   const state=(await organizer.get('/api/alerts/manage').expect(200)).body
   const job=state.mail.find((m:{subject:string})=>m.subject.includes('Kampa kabul'))
   assert.equal(job.status,'failed')
+  assert.equal(one('SELECT private FROM mail_outbox WHERE id=?',job.id)?.private,1)
+  assert.ok(!JSON.stringify(state).includes('#/durum/davet/'))
+  assert.ok(!(await applicant.get('/api/alerts')).text.includes('#/durum/davet/'))
   assert.ok(!job.recipient.includes('user10@'))
   const retry={id:job.id}
   await applicant.post('/api/alerts/retry').send(retry).expect(403)
@@ -45,10 +48,52 @@ test('04 · SMTP kesintisinde davet korunur, yeniden deneme daveti çoğaltmadan
   const captured:string[]=[]
   await Promise.all([0,1].map(()=>deliverMail(async letter=>{captured.push(letter.text)})))
   assert.equal(captured.filter(text=>text.includes('etkinliğine davetlisin')).length,1)
+  assert.equal(captured.filter(text=>text.includes('#/durum/davet/')).length,1)
   assert.equal(one('SELECT status FROM applications WHERE id=?',id)?.status,'invited')
   assert.equal(one('SELECT status FROM mail_outbox WHERE id=?',job.id)?.status,'sent')
   assert.equal(one('SELECT body FROM mail_outbox WHERE id=?',job.id)?.body,'')
   await organizer.post('/api/alerts/retry').send(retry).expect(409)
+})
+
+test('Davet ve parola bağlantıları bağımsızdır. İptal edilen davet tekrar gönderilmez.',async()=>{
+  const org=await as(8), user=5
+  const expiresAt=Date.now()+60_000
+  const activationLink='https://example.test/onetimelink-2027'
+  const options={category:'invitation' as const,activationLink,expiresAt}
+  const template={category:'invitation',subject:'Kamp · {{konu}}',body:'Merhaba {{ad}}. {{mesaj}}'}
+  await org.post('/api/alerts/templates').send(template).expect(200)
+  notify('2027',user,'Yeni davet','Katılabilirsin.',options)
+  const job=one("SELECT * FROM mail_outbox WHERE subject='Kamp · Yeni davet'")!
+  assert.equal(job.private,1)
+  assert.ok(!job.body.includes(activationLink))
+  notify('kis',user,'Kış daveti','Katılabilirsin.',{...options,activationLink:activationLink+'-kis'})
+  queueSecret('2027',user,'Şifre','Özel parola iletisi')
+  assert.equal(one('SELECT count(*) n FROM mail_outbox WHERE user_id=? AND private=1 AND body<>?',user,'')!.n,3)
+  cancelActivationMail('2027',user)
+  await deliverMail()
+  const {body}=await org.get('/api/alerts/manage?status=expired').expect(200)
+  assert.ok(body.mail.some((m:{id:number})=>m.id===job.id))
+  await org.post('/api/alerts/retry').send({id:job.id}).expect(409)
+  assert.equal(one('SELECT body FROM mail_outbox WHERE id=?',job.id)?.body,'')
+  run("UPDATE mail_outbox SET status='queued',next_at=0 WHERE user_id=? AND private=1 AND status='failed'",user)
+  const letters:string[]=[]
+  await deliverMail(async message=>{letters.push(message.text)})
+  assert.ok(letters.some(letter=>letter.endsWith(activationLink+'-kis')))
+  assert.ok(letters.includes('Özel parola iletisi'))
+  assert.ok(!letters.some(letter=>letter.endsWith(activationLink)))
+})
+
+test('Üretimde örnek alıcıya SMTP işi açılmaz, uygulama içi bildirim korunur',()=>{
+  const initial=process.env.NODE_ENV
+  assert.equal(initial,'test')
+  const before=one('SELECT count(*) n FROM mail_outbox')!.n
+  try {
+    process.env.NODE_ENV='production'
+    notify('2027',8,'Örnek bildirim','Sadece uygulama içinde.')
+    queueSecret('2027',8,'Örnek','Özel metin')
+    assert.equal(one('SELECT count(*) n FROM mail_outbox')!.n,before)
+    assert.ok(one("SELECT 1 FROM notifications WHERE user_id=8 AND subject='Örnek bildirim'"))
+  } finally {process.env.NODE_ENV=initial}
 })
 
 test('Zamanlı duyurular, rol sınırı, iptal ve tekrar çalışan görevde tek gönderim',async()=>{

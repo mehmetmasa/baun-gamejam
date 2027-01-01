@@ -248,28 +248,33 @@ function passage(open){
   </svg>`;
 }
 
+function swatches(colors) {
+  return colors.length ? `<div class="tz-swatches">${colors.map(color=>`<span>
+    <i style="--swatch:${esc(color)}"></i>${esc(color.toUpperCase())}</span>`).join('')}</div>` : ''
+}
 function ideaCard(index) {
-  const {name,card,id}=data.people[index]
+  const {name,card,draft,id}=data.people[index]
   const scene=['kiyi','yelken','fener','degirmen'][index%4]
   const editable=mutable() && id===session.user.id && now()<data.ideaDeadline
-  const body=!card?`<h3>${editable?'İlk fikrini ekle':'Kart boş'}</h3>
-      <p>${editable?'Kartını doldurup son tarihe kadar değiştirebilirsin.':'Henüz tamamlanmış bir kart yok.'}</p>`:
+  const body=!card?`<h3>${editable?(draft?'Kartını tamamla':'İlk fikrini ekle'):'Kart boş'}</h3>
+      <p>${editable?(draft?'Kart alanları güncellendi. Eksik yanıtlarını ekleyip kartını yeniden kaydet.':'Kartını doldurup son tarihe kadar değiştirebilirsin.'):'Henüz tamamlanmış bir kart yok.'}</p>`:
     `${card.concepts.length?`<h3>${card.concepts.map(esc).join(' <i>&amp;</i> ')}</h3>`:''}
       ${card.sentences.map(text=>`<p>“${esc(text)}”</p>`).join('')}
-      <div class="tz-swatches">${card.colors.map(color=>`<span>
-        <i style="--swatch:${esc(color)}"></i>${esc(color.toUpperCase())}</span>`).join('')}</div>`
+      ${swatches(card.colors)}
+      ${data.prompts.map(p=>`<section class="tz-answer"><h4>${esc(p.label)}</h4>
+        ${p.kind==='color'?swatches(card.answers[p.id]):card.answers[p.id].map(value=>`<p>${esc(value)}</p>`).join('')}</section>`).join('')}`
   return `<article class="tz-card">
     <div class="tz-scene"><img src="assets/${scene}.webp" alt=""></div>
     <div class="tz-card-body">
       <span class="eyebrow">Fikir kartı · ${String(index+1).padStart(2,'0')}</span>
       ${body}
-      <div class="tz-credit"><b>${esc(name)}</b>${editable?button('idea',card?'Düzenle':'Kart oluştur','pencil','arrow'):''}</div>
+      <div class="tz-credit"><b>${esc(name)}</b>${editable?button('idea',card?'Düzenle':draft?'Tamamla':'Kart oluştur','pencil','arrow'):''}</div>
     </div>
   </article>`
 }
 function ideaDeck() {
-  const fields=[[data.concepts,'kavram'],[data.colors,'renk'],[data.sentences,'cümle']]
-    .filter(([n])=>n).map(([n,label])=>n+' '+label).join(', ')
+  const fields=[[data.concepts,'kavram'],[data.colors,'renk'],[data.sentences,'cümle'],...data.prompts.map(p=>[p.count,p.label.toLocaleLowerCase('tr-TR')])]
+    .filter(([n])=>n).map(([n,label])=>n+' '+esc(label)).join(', ')
   return `<div class="tz-ideas">
     <div class="tz-intro">
       <p class="eyebrow">${icon('palette',20)} ${esc(data.team||'İlham defterim')}</p>
@@ -328,17 +333,22 @@ function jamPage() {
 }
 
 function editIdea() {
-  const card=data.people[0].card
-  const group=(key,label,type)=>Array.from({length:data[key]},(_,i)=>{
-    const value=esc(card?.[key]?.[i]??(type==='color'?'#176C84':''))
-    return `<label class="field">${i+1}. ${label}${type==='sentence'?
-      `<textarea required name="${key}" rows="3" maxlength="200">${value}</textarea>`:
-      `<input required name="${key}" type="${type}" maxlength="40" value="${value}">`}</label>`
+  const card=data.people[0].card ?? data.people[0].draft
+  const group=(key,label,type,amount=data[key],custom=false)=>Array.from({length:amount},(_,i)=>{
+    const saved=custom?card?.answers:card
+    const value=esc(saved?.[key]?.[i]??(type==='color'?'#176C84':''))
+    const attrs=`required name="${key}" ${custom?'data-prompt-value':''}`
+    return `<label class="field">${i+1}. ${esc(label.toLocaleLowerCase('tr-TR'))}${type==='sentence'?
+      `<textarea ${attrs} rows="3" maxlength="200">${value}</textarea>`:
+      `<input ${attrs} type="${type}" maxlength="40" value="${value}">`}</label>`
   }).join('')
+  const prompts=data.prompts
   edit('Fikir kartım',`<p class="muted fine">Son düzenleme tarihi ${date(data.ideaDeadline)}</p>
     ${data.concepts+data.colors?`<div class="tz-pairs">${group('concepts','kavram','text')}${group('colors','renk','color')}</div>`:''}
-    ${group('sentences','cümle','sentence')}`,'Kartı kaydet',values=>api('/jam/card',{
-      concepts:values.getAll('concepts'),colors:values.getAll('colors'),sentences:values.getAll('sentences')
+    ${group('sentences','cümle','sentence')}
+    ${prompts.map(p=>`<div class="${p.kind==='sentence'||p.count===1?'stack':'tz-pairs'}">${group(p.id,p.label,p.kind,p.count,true)}</div>`).join('')}`,'Kartı kaydet',values=>api('/jam/card',{
+      concepts:values.getAll('concepts'),colors:values.getAll('colors'),sentences:values.getAll('sentences'),
+      ...(prompts.length ? {answers:Object.fromEntries(prompts.map(p=>[p.id,values.getAll(p.id)]))} : {})
     }))
 }
 

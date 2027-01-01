@@ -87,7 +87,11 @@ function program(req:Request,managed=false) {
     JOIN roles r ON r.user_id=u.id AND r.role=s.role AND r.event_id=l.event_id
     WHERE l.event_id=? AND u.active=1 ORDER BY s.role,u.name`,eventId)
   const mine=req.user?.roles.includes('katilimci') && req.user
-  const lessons=all(`SELECT l.id,l.event_id,l.title,l.description,l.room,l.day,l.time,l.minutes,l.finalized,
+  const lock=managed?`CASE
+        WHEN EXISTS (SELECT 1 FROM payments p WHERE p.event_id=l.event_id AND p.lesson_id=l.id) THEN 'pay'
+        WHEN EXISTS (SELECT 1 FROM attendance r WHERE r.lesson_id=l.id) THEN 'attendance'
+      END AS editLock,`:''
+  const lessons=all(`SELECT l.id,l.event_id,l.title,l.description,l.room,l.day,l.time,l.minutes,l.finalized,${lock}
       q.expires_at expiresAt,a.status,c.summary frozen FROM lessons l
     LEFT JOIN lesson_qr q ON q.lesson_id=l.id AND q.expires_at>?
     LEFT JOIN attendance a ON a.lesson_id=l.id AND a.user_id=?
@@ -141,9 +145,12 @@ function saveSchedule(req:Request,lesson:boolean) {
     const occupied=all(`SELECT id,room,60*substr(time,1,2)+substr(time,4,2) AS begins,minutes FROM lessons
       WHERE event_id=? AND day=? AND id<>? AND begins<? AND begins+minutes>?`,
     req.eventId,day,lesson?id??0:0,stop,startMinute)
-    const activity=one(`SELECT 1 FROM activities WHERE event_id=? AND day=? AND id<>? AND room=? COLLATE NOCASE
-      AND 60*substr(time,1,2)+substr(time,4,2) BETWEEN ? AND ?`,req.eventId,day,lesson?0:id??0,room,startMinute,stop-1)
-    check(!activity&&!occupied.some(o=>o.room.toLocaleLowerCase('tr')===room.toLocaleLowerCase('tr')),
+    const activities=all(`SELECT room FROM activities WHERE event_id=? AND day=? AND id<>?
+      AND 60*substr(time,1,2)+substr(time,4,2) BETWEEN ? AND ?`,req.eventId,day,lesson?0:id??0,startMinute,stop-1)
+    // SQLite NOCASE covers ASCII only. Treat Turkish room names consistently for both types of event.
+    const roomKey=(name:string)=>name.normalize('NFC').toLocaleLowerCase('tr').replace(/\s+/gu,' ')
+    const chosen=roomKey(room)
+    check(![...activities,...occupied].some(o=>roomKey(o.room)===chosen),
       409,'Bu salonda aynı saatte başka bir etkinlik var.')
     let savedId:number
     if(workshop){
@@ -192,9 +199,18 @@ function planning(router:Router) {
     requireRole(req,'organizator')
     const {threshold,lateCredit,qrSeconds}=policySchema.parse(req.body)
     tx(()=>{
+      const old=policy(req.eventId)
+      const prior=event(req).state==='published'&&(threshold!==old.threshold||lateCredit!==old.lateCredit)
+        ?attendanceSummaries(req.eventId):null
       run(`INSERT INTO learning_settings(event_id,threshold,late_credit,qr_seconds) VALUES(?,?,?,?)
         ON CONFLICT(event_id) DO UPDATE SET threshold=excluded.threshold,
         late_credit=excluded.late_credit,qr_seconds=excluded.qr_seconds`,req.eventId,threshold,lateCredit,qrSeconds)
+      if(prior)for(const [id,summary] of attendanceSummaries(req.eventId)){
+        if(summary.atRisk&&!prior.get(id)?.atRisk)
+          notify(req.eventId,id,'Devam uyarısı',
+            `Devam koşulları güncellendi. Devam oranın %${summary.rate}, gereken en düşük oran %${threshold}. Yoklama sayfasında kayıtlarını inceleyebilirsin.`,
+            {role:'katilimci'})
+      }
       audit(req,'learn.settings')
     })
     res.json(policy(req.eventId))
@@ -230,17 +246,31 @@ function planning(router:Router) {
 }
 
 const lessonPath='/learn/lesson/:id'
-const materialInput=z.object({
-  title:text,body:z.string().trim().max(8000).default(''),
+const materialInput=z.strictObject({
+  title:text,body:z.string().max(8000).default(''),
+  kind:z.enum(['note','source','slides','pdf','video','link']).optional(),
   url:z.url({protocol:/^https$/}).max(1500).optional(),fileId:z.string().min(1).max(128).optional()
-}).refine(m=>m.body || m.url || m.fileId)
+}).refine(m=>m.body.trim() || m.url || m.fileId)
+function materialKind(input:z.infer<typeof materialInput>,mime?:string) {
+  const kind=input.kind??(mime?.startsWith('video/')?'video':mime==='application/pdf'?'pdf':
+    input.url&&!input.body.trim()&&!mime?'link':'note')
+  if(kind==='source')check(!mime||mime==='text/plain',422,'Kaynak kodunu metin veya TXT dosyası olarak paylaş.')
+  if(kind==='slides'||kind==='pdf')check(mime==='application/pdf'||(!mime&&input.url),422,'PDF dosyası veya bağlantısı ekle.')
+  if(kind==='video')check(mime?.startsWith('video/')||(!mime&&input.url),422,'MP4, WebM veya video bağlantısı ekle.')
+  if(kind==='link')check(input.url,422,'Bir HTTPS bağlantısı ekle.')
+  return kind
+}
 const message=z.string().trim().min(2).max(2000)
 function workshop(router:Router) {
   function contents(req:Request,staff:boolean) {
     const l=lessonFor(req)
     const user=staff?instructor(req,l):student(req)
-    const materials=all(`SELECT m.id,m.title,m.body,m.url,m.file_id fileId,m.created_at createdAt,u.name
-      FROM lesson_materials m JOIN users u ON u.id=m.user_id WHERE m.lesson_id=? ORDER BY m.id DESC`,l.id)
+    const materials=all(`SELECT m.id,m.title,m.body,m.url,m.file_id fileId,m.created_at createdAt,u.name,
+        COALESCE(t.kind,'note') kind,f.mime
+      FROM lesson_materials m JOIN users u ON u.id=m.user_id
+      LEFT JOIN lesson_material_types t ON t.material_id=m.id
+      LEFT JOIN files f ON f.id=m.file_id AND f.event_id=? AND f.kind='material'
+      WHERE m.lesson_id=? ORDER BY m.id DESC`,req.eventId,l.id)
     const questions=all(`SELECT q.id,q.body,q.answer,q.created_at createdAt,u.name,t.name answeredBy
       FROM lesson_questions q JOIN users u ON u.id=q.user_id LEFT JOIN users t ON t.id=q.answered_by
       WHERE q.lesson_id=? ORDER BY q.id DESC`,l.id)
@@ -268,14 +298,15 @@ function workshop(router:Router) {
   })
   router.post(lessonPath+'/material',(req,res)=>{
     const l=lessonFor(req),u=instructor(req,l)
-    const {title,body,url,fileId}=materialInput.parse(req.body)
+    const input=materialInput.parse(req.body)
+    const {title,body,url,fileId}=input
     tx(()=>{
-      if(fileId){
-        assertFile(req,fileId,'material')
-        check(!one('SELECT id FROM lesson_materials WHERE file_id=?',fileId),409,'Bu dosya daha önce paylaşıldı.')
-      }
-      run(`INSERT INTO lesson_materials(lesson_id,user_id,title,body,url,file_id,created_at)
-        VALUES(?,?,?,?,?,?,?)`,l.id,u.id,title,body,url??null,fileId??null,Date.now())
+      const file=fileId?assertFile(req,fileId,'material'):null
+      if(file)check(!one('SELECT id FROM lesson_materials WHERE file_id=?',file.id),409,'Bu dosya daha önce paylaşıldı.')
+      const kind=materialKind(input,file?.mime)
+      const material=run(`INSERT INTO lesson_materials(lesson_id,user_id,title,body,url,file_id,created_at)
+        VALUES(?,?,?,?,?,?,?)`,l.id,u.id,title,kind==='source'?body:body.trim(),url??null,fileId??null,Date.now())
+      run('INSERT INTO lesson_material_types(material_id,kind) VALUES(?,?)',material.lastInsertRowid,kind)
       audit(req,'learn.material',String(l.id))
     })
     res.status(201).json({ok:true})

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
+import {readFile} from 'node:fs/promises'
 import {chromium, type Page} from 'playwright-core'
 
 assert.equal(process.env.NODE_ENV,'test')
@@ -12,7 +13,7 @@ const baseURL='http://127.0.0.1:'+addr.port
 const browser=await chromium.launch(process.env.CHROME_PATH ? {executablePath:process.env.CHROME_PATH} : {channel:'chrome'})
 const errors:string[]=[]
 async function open(user:number,route:string,width:number,event='kis') {
-  const page=await browser.newPage({baseURL,viewport:{width,height:900}})
+  const page=await browser.newPage({baseURL,reducedMotion:'reduce',viewport:{width,height:900}})
   page.setDefaultTimeout(7500)
   page.on('pageerror',error=>errors.push(error.message))
   if (user) {
@@ -23,7 +24,10 @@ async function open(user:number,route:string,width:number,event='kis') {
   return page
 }
 async function inspect(page:Page,name:string) {
-  await page.evaluate(()=>document.fonts.ready)
+  await page.evaluate(async()=>{
+    await document.fonts.ready
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  })
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),name+' yatay taşma')
   if (process.env.EVIDENCE_DIR) await page.screenshot({path:process.env.EVIDENCE_DIR+'/'+name+'.png',fullPage:true})
 }
@@ -53,6 +57,52 @@ try {
   await jury.locator('dialog [data-confirm]').click()
   await jury.locator('.gm-scorecard fieldset[disabled]').first().waitFor()
   assert.equal(await jury.locator('output[name=total]').textContent(),'90')
+  // An organizer sees the same workload online, in a printed report and in both downloads.
+  const admin=await browser.newContext({baseURL})
+  const headers={'X-Requested-With':'JamAdasi','X-Event':'kis'}
+  assert((await admin.request.post('/api/auth/demo',{headers,data:{id:9}})).ok())
+  assert((await admin.request.post('/api/auth/users',{headers,data:{id:4,active:true,roles:['katilimci','juri']}})).ok())
+  await admin.close()
+  await manager.reload()
+  await manager.locator('.ja-judge').filter({hasText:'muaf'}).waitFor()
+  assert.equal(await manager.locator('[data-report] .badge').textContent(),'1 / 2 değerlendirme')
+  await inspect(manager,'juri-muaf')
+  await manager.goto('/?event=kis#/yonetim/raporlar')
+  const juryTable=manager.getByRole('table',{name:'Jüri ilerlemesi'})
+  const gameTable=manager.getByRole('table',{name:'Takım teslimleri'})
+  assert.equal(await juryTable.getByRole('row').filter({hasText:'Muaf tutulan'}).locator('td span:last-child').textContent(),'1')
+  assert.equal(await juryTable.getByRole('row').filter({hasText:'Beklenen'}).locator('td span:last-child').textContent(),'2')
+  assert.equal(await gameTable.getByRole('row').filter({hasText:'Kıyı Çizgisi'}).locator('td span:last-child').last().textContent(),'1 / 2')
+  for(const [width,mode] of [[320,'light'],[390,'light'],[390,'dark'],[768,'dark'],[1466,'dark'],[1466,'light']] as const) {
+    await manager.setViewportSize({width,height:844})
+    if(await manager.locator('html').getAttribute('data-mode')!==mode) await manager.locator('#siteheader [data-theme]').click()
+    await inspect(manager,'juri-rapor-'+width+'-'+mode)
+    const overflow=await manager.locator('.stats-table').evaluateAll(tables=>
+      tables.filter(t=>t.scrollWidth>t.clientWidth+1).map(t=>t.getAttribute('aria-label')))
+    assert.deepEqual(overflow,[],width+' pikselde rapor tablosu taştı')
+    const splitWords=await manager.locator('.stats-table thead th').evaluateAll(cells=>cells.filter(cell=>{
+      if(cell.closest('thead')!.offsetWidth<=1) return false
+      return [...cell.textContent.matchAll(/\S+/g)].some(match=>{
+        const range=document.createRange()
+        range.setStart(cell.firstChild!,match.index)
+        range.setEnd(cell.firstChild!,match.index+match[0].length)
+        return range.getClientRects().length>1
+      })
+    }).map(cell=>cell.textContent))
+    assert.deepEqual(splitWords,[],width+' pikselde sütun başlığı kelimenin ortasında bölündü')
+  }
+  for(const format of ['csv','xml']) {
+    const download=manager.waitForEvent('download')
+    await manager.locator(`[data-export="${format}"]`).click()
+    const content=await readFile(await (await download).path(),'utf8')
+    assert.match(content,/Muaf tutulan değerlendirme/)
+    assert.match(content,/Kıyı Çizgisi.*1 \/ 2/)
+  }
+  await manager.emulateMedia({media:'print'})
+  assert(await juryTable.isVisible() && await gameTable.isVisible())
+  assert(await manager.locator('[data-export=pdf]').isHidden())
+  assert(await manager.locator('.stats-table').evaluateAll(tables=>tables.every(t=>t.scrollWidth<=t.clientWidth+1)))
+  if(process.env.EVIDENCE_DIR) await manager.pdf({path:process.env.EVIDENCE_DIR+'/juri-rapor.pdf',format:'A4',printBackground:true})
   const voter=await open(1,'oyunlar',360)
   await voter.locator('[data-vote]').click()
   await voter.locator('[name=choice]').check()
@@ -70,6 +120,17 @@ try {
   await archive.locator('.gm-ballot a').click()
   await archive.locator('.gm-ranking').waitFor()
   await inspect(archive,'jam-sonuclari')
+  await archive.setViewportSize({width:320,height:844})
+  await archive.evaluate(async()=>document.fonts.ready)
+  const ranks=await archive.locator('.gm-ranking tbody .arrow').evaluateAll(links=>links.map(a=>{
+    const text=a.firstChild!
+    const range=document.createRange()
+    range.setStart(text,0)
+    range.setEnd(text,4)
+    return range.getClientRects().length
+  }))
+  assert.deepEqual(ranks,[1,1,1])
+  await inspect(archive,'siralama-320')
   assert.deepEqual(errors,[])
   console.log('Jüri ayarları, taslak, puan onayı, oy, arşiv oyunu ve sonuçlar geçti.')
 } finally {

@@ -42,7 +42,11 @@ services:
       - database:/app/data
       - definitions:/var/lib/clamav:ro
     environment:
-      PUBLIC_URL: https://${JAM_DOMAIN:?JAM_DOMAIN gerekli}
+      JAM_MODE: ${JAM_MODE:-production}
+      DATABASE_PATH: /app/data/${JAM_MODE:-production}.sqlite
+      EVALUATION_HASHES: ${EVALUATION_HASHES:-}
+      EVALUATION_DAYS: ${EVALUATION_DAYS:-30}
+      PUBLIC_URL: https://${JAM_PUBLIC_DOMAIN:-${JAM_DOMAIN:?JAM_DOMAIN gerekli}}
       TRUST_PROXY: "1"
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}

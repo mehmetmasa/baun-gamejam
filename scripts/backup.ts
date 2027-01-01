@@ -3,14 +3,13 @@ import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, rea
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-const production=process.env.NODE_ENV==='production'
-const demo=!production && process.env.DEMO!=='false'
+import {checkDatabaseMode,defaultPath} from '../server/environment.ts'
 const root=fileURLToPath(new URL('../',import.meta.url))
 
 export function paths(action:'backup'|'restore'){
   if (process.argv.length!==3 || !process.argv[2]) throw new Error('Kullanım: npm run '+action+' -- yedek.sqlite')
   if (process.env.NODE_ENV==='test' && !process.env.DATABASE_PATH) throw new Error('Test için ayrı bir DATABASE_PATH gerekli.')
-  const live=resolve(process.env.DATABASE_PATH || (production?'data/production.sqlite':'data/development.sqlite'))
+  const live=resolve(process.env.DATABASE_PATH || defaultPath)
   const archive=resolve(process.argv[2])
   const destination=action==='backup'?archive:live
   const source=action==='backup'?live:archive
@@ -37,8 +36,7 @@ function verify(db:DatabaseSync){
   }
   if (!db.prepare("SELECT 1 FROM migrations WHERE name='001_core.sql'").get() ||
       !db.prepare('SELECT 1 FROM events LIMIT 1').get()) throw new Error('Jam Adası veritabanı gerekli.')
-  const isDemo=!!db.prepare("SELECT 1 FROM migrations WHERE name='demo'").get()
-  if (isDemo!==demo) throw new Error('Örnek veri ve canlı veri ortamları birbiriyle uyuşmuyor.')
+  checkDatabaseMode(db)
   db.prepare('SELECT id,user_id,content FROM files LIMIT 0').all()
 }
 
@@ -59,11 +57,14 @@ export async function snapshot(source:string, target:string, restore=false) {
       verify(copy)
       if (restore) {
         // Old snapshots must not revive logged-out sessions or consumed tokens.
+        const invitations=copy.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='admission_memberships'").get()
         copy.exec(`BEGIN IMMEDIATE;
+          ${invitations ? 'UPDATE admission_memberships SET activation_hash=NULL;' : ''}
           DELETE FROM auth_sessions;
           DELETE FROM auth_keys;
           DELETE FROM lesson_qr;
-          DELETE FROM mail_outbox WHERE private=1;
+          DELETE FROM mail_outbox WHERE private=1 AND subject='';
+          UPDATE mail_outbox SET body='',expires_at=unixepoch()*1000 WHERE private=1 AND status<>'sent';
           UPDATE mail_outbox SET status='failed' WHERE status IN ('queued','sending');
           COMMIT;`)
         verify(copy)

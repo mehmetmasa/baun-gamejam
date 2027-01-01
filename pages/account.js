@@ -74,7 +74,7 @@ function login(parts) {
   const mode = parts[1]
   const title = ({kayit:'Hesap oluştur',sifre:'Yeni şifre',unuttum:'Şifreni yenile'})[mode] ||
     (session.user?'Hesap ve roller':'Giriş yap')
-  const description = session.demo?'Demo ortamında yalnızca örnek bilgiler kullan.':'Hesabınla tüm etkinliklerine ulaşabilirsin.'
+  const description = session.evaluation?'Değerlendirme ortamında sana verilen hesapla giriş yap. Yalnızca örnek belge ve bilgiler kullan.':session.demo?'Demo ortamında yalnızca örnek bilgiler kullan.':'Hesabınla tüm etkinliklerine ulaşabilirsin.'
   const allowed = workspaceFor(location.hash.slice(2))
   const focus = allowed && allowed.length<Object.keys(accounts).length ? allowed : null
   const sorted = Object.keys(accounts).filter(accountFor).sort((a,b)=>Number(!!focus?.includes(b))-Number(!!focus?.includes(a)))
@@ -223,6 +223,7 @@ function enter(user,requested) {
   const allowed=workspaceFor(location.hash.slice(2))
   const preference = requested || user.roles.find(key=>allowed?.includes(key))
   setRole(user.roles.includes(preference)?preference:user.roles[0]||'aday')
+  if(location.hash==='#/giris/davet')return go('durum/davet')
   goToWorkspace()
 }
 
