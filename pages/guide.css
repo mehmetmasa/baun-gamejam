@@ -23,8 +23,9 @@
 .gd-rail span,.gd-albumbar button{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;color:var(--ink);background:var(--sand);font-size:.86rem;font-weight:700;transition:background .2s,color .2s}
 .gd-rail strong{letter-spacing:-.026em;font-size:clamp(1rem,1.33vw,1.15rem);font-weight:700}
 .gd-rail small{color:inherit;font-size:.86rem;line-height:1.35;font-weight:600}
-.gd-rail button[aria-pressed=true] span{color:var(--card);background:var(--ink)}
-.gd-rail button:hover strong{color:var(--hover)}
+.gd-rail button[aria-pressed=true]{color:#123955}
+.gd-rail button[aria-pressed=true] span{color:#fffdf5;background:#123955}
+.gd-rail button[aria-pressed=false]:hover strong{color:var(--hover)}
 .gd-frame{position:relative;padding:clamp(10px,1.2vw,16px);background:var(--card);border-radius:12px;box-shadow:var(--lift);touch-action:pan-y pinch-zoom}
 .gd-frame figure{position:relative;z-index:0;background:var(--card)}
 .gd-frame img{width:100%;object-fit:cover;aspect-ratio:1.9;background:var(--sand);border-radius:8px}
@@ -40,9 +41,8 @@
 .gd-albumbar span{font-size:.86rem;letter-spacing:.07em;color:var(--muted);font-variant-numeric:tabular-nums;font-weight:700;margin-right:6px}
 .gd-albumbar button{width:44px;height:44px}
 .gd-albumbar button:last-child{background:var(--ink);color:var(--card)}
-.gd-albumbar button:hover{color:var(--ink);background:var(--sun)}
+.gd-albumbar button:hover{color:#123955;background:var(--sun)}
 /* Kamp kuralları ve ekip */
-.gd-rules>.paper-edge,.gd-bay{display:none}
 .gd-rules>.wrap{border-block:1px solid var(--line)}
 .gd-rules>div,.gd-crew{display:grid;grid-template-columns:minmax(0,.74fr) minmax(0,1.52fr);align-items:start;gap:var(--gd-gap)}
 .gd-rules .eyebrow,.gd-list .ico{color:var(--ink)}
@@ -52,13 +52,16 @@
 .gd-list h3{margin:11px 0 9px;font-size:clamp(1.3rem,1.7vw,1.57rem)}
 .gd-list p{color:var(--muted);text-wrap:pretty;line-height:1.6}
 .gd-crew{align-items:center}
-.gd-crew .arrow{margin-top:15px}
+.gd-crew .arrow{margin-top:15px;overflow-wrap:anywhere;max-width:100%}
 .gd-crew ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;padding:0;margin:0;list-style:none;text-align:center}
-.gd-crew li{min-width:0}
-.gd-portrait{width:clamp(80px,9vw,116px);margin:0 auto 17px;border-radius:50%;overflow:hidden}
-.gd-crew img{width:100%;aspect-ratio:1;object-fit:cover}
-.gd-crew h3{font-size:clamp(1.1rem,1.5vw,1.38rem)}
+.gd-crew li{min-width:0;overflow-wrap:anywhere}
+.gd-portrait{display:grid;place-items:center;width:62px;height:62px;background:var(--sand);color:var(--ink);margin:0 auto 16px;border-radius:50%}
+.gd-crew h3{font-size:clamp(1rem,1.3vw,1.2rem)}
 .gd-crew li span{display:inline-block;margin-top:5px;font-size:.93rem;color:var(--muted)}
+.gd-crew+.gd-partners{border-top:1px dashed var(--line)}
+.gd-partners ul{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));align-items:center}
+.gd-partners img{width:120px;height:54px;margin:0 auto 12px;object-fit:contain}
+.gd-partners a:hover{text-decoration:underline;text-underline-offset:.2em}
 /* Danışma defteri */
 .gd-search{position:relative;display:block;width:min(100%,520px);color:var(--muted)}
 .gd-search svg{position:absolute;left:19px;top:50%;transform:translateY(-50%)}
@@ -69,11 +72,12 @@
 .gd-filters{display:grid;gap:5px;margin-top:18px}
 .gd-filters button{display:flex;align-items:center;gap:11px;padding:13px 15px;font-weight:600;text-align:left;border-radius:9px;transition:background .18s}
 .gd-filters button:hover{background:var(--sand)}
-.gd-filters button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
+.gd-filters button[aria-pressed=true]{background:var(--sun);color:#123955}
 .gd-filters small{margin-left:auto;opacity:.8;font-size:.84rem;font-weight:700}
 .gd-filters b{display:none}
 .gd-note{margin-top:25px;text-align:center}
 .gd-note img{width:min(90%,225px);aspect-ratio:1.13;object-fit:contain;mix-blend-mode:multiply;margin:0 auto}
+[data-mode=dark] .gd-note img{mix-blend-mode:normal;border-radius:20px}
 .gd-note p{margin:9px auto 0;color:var(--muted);font-size:.96rem;max-width:28ch;text-wrap:pretty}
 .gd-questiontop{margin-bottom:20px}
 .gd-questiontop h2{font-size:clamp(1.65rem,2.4vw,2.23rem)}
@@ -86,9 +90,10 @@
 .gd-questions summary::-webkit-details-marker{display:none}
 .gd-questions summary .ico{color:var(--ink);transition:transform .18s;width:32px;height:32px;padding:5px;background:var(--sand);border-radius:50%}
 .gd-questions summary:hover,.gd-questions details[open] summary{color:var(--hover)}
-.gd-questions details[open] summary .ico{transform:rotate(45deg);background:var(--sun);color:var(--ink)}
+.gd-questions details[open] summary .ico{transform:rotate(45deg);background:var(--sun);color:#123955}
 .gd-questions details>div{padding:0 7% 21px 0;margin-top:-10px}
-.gd-questions p{font-size:1.025rem;line-height:1.66;color:var(--muted);text-wrap:pretty}
+.gd-questions p{font-size:1.025rem;line-height:1.66;color:var(--muted);text-wrap:pretty;white-space:pre-line}
+.gd-questions summary,.gd-questions p,.gd-camp .pano-heading{overflow-wrap:anywhere}
 .gd-questions .arrow{margin-top:3px}
 .gd-empty{text-align:center;padding:60px 15px}
 .gd-empty h3{margin-block:17px 10px}
@@ -110,7 +115,6 @@
   .gd-faqbody .eyebrow{display:none}
   .gd-filters{display:flex;justify-content:space-between;margin:0 auto;width:min(100%,630px);gap:1px;background:var(--sand);padding:3px;border-radius:11px}
   .gd-filters button{display:grid;place-items:center;min-height:44px;padding:3px 4px;flex:auto;min-width:0}
-  .gd-filters button[aria-pressed=true] b{color:var(--ink)}
   .gd-filters span,.gd-filters small{display:none}
   .gd-filters b{display:block;font-size:clamp(.81rem,2.55vw,1rem);letter-spacing:-.022em}
   .gd-note{order:3;display:flex;justify-content:center;align-items:center;gap:18px;text-align:left;margin-top:5px}

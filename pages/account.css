@@ -72,3 +72,28 @@
  .ac-board{row-gap:30px}
  .ac-next .row{gap:7px 17px}
 }
+
+.ac-guest{display:grid;place-items:center;gap:12px;text-align:center;padding:clamp(0px,2vw,24px)}
+.ac-guest img{max-width:min(100%,36vh)}
+.ac-guest p{margin-block:8px;color:var(--muted)}
+.ac-login>*,.ac-settings>*,.ac-settings fieldset{min-width:0;overflow-wrap:anywhere}
+.ac-login [aria-busy=true],.ac-settings [aria-busy=true]{cursor:progress}
+.ac-error{color:var(--rust);background:var(--paper);padding:10px 14px;border-radius:8px}
+.ac-settings [data-signout]{margin-top:14px}
+.ac-settings .ac-edit{gap:28px}
+.ac-faces{padding:0;margin:0;border:0}
+.ac-faces legend{font-size:.92rem;font-weight:700;padding:0 0 12px}
+.ac-faces>div{display:grid;grid-template-columns:repeat(8,1fr);gap:10px}
+.ac-faces label{position:relative;display:grid;place-items:center;min-width:0}
+.ac-faces input{position:absolute;opacity:0}
+.ac-faces img{border-radius:50%;aspect-ratio:1;object-fit:cover}
+.ac-faces input:checked+img{outline:3px solid var(--ink);outline-offset:2px}
+.ac-faces input:focus-visible+img{box-shadow:0 0 0 7px var(--sun)}
+.ac-settings small+.field,.ac-login small+.field{margin-top:0}
+.ac-settings label+small,.ac-login label+small{margin-top:-10px}
+@media (max-width:1100px){
+  .ac-faces>div{grid-template-columns:repeat(4,minmax(0,58px));gap:16px}
+}
+@media (max-width:880px){
+ .ac-guest{display:none}
+}

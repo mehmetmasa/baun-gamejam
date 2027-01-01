@@ -1,0 +1,82 @@
+.ta-admin {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:clamp(28px,4vw,48px);
+  overflow-wrap:anywhere;
+}
+.ta-schedule {
+  display:flex;
+  align-items:center;
+  gap:clamp(20px,3vw,40px);
+  padding:0 clamp(20px,2.4vw,32px) 0 0;
+  overflow:hidden;
+}
+.ta-schedule::before {
+  content:"";
+  align-self:stretch;
+  flex:0 0 17%;
+  background:url(../assets/yelken.webp) center / cover;
+}
+.ta-schedule .ta-theme {flex:1;min-width:0;padding-block:28px}
+.ta-theme h2 {margin:9px 0 12px;font:700 clamp(1.7rem,2.5vw,2.25rem)/1.15 var(--font-display)}
+.ta-schedule dl {padding-block:24px;display:grid;gap:8px;font-size:var(--label)}
+.ta-schedule dl div {display:flex;justify-content:space-between;gap:20px}
+.ta-schedule dt {color:var(--muted)}
+.ta-schedule dd {font-weight:700;font-variant-numeric:tabular-nums}
+.ta-admin h2 + p {margin-top:5px}
+.ta-rules {display:grid;gap:10px;font-size:var(--label)}
+.ta-rules .ico {margin-right:5px}
+.ta-rules summary,.ta-history summary {font-weight:700;padding-block:8px}
+.ta-rules details {color:var(--rust)}
+.ta-rules details p {color:var(--ink)}
+.ta-team {display:flex;flex-direction:column;gap:16px;padding:clamp(18px,2.4vw,28px)}
+.ta-team ul {padding:0;margin:0;list-style:none}
+.ta-person {display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px dashed var(--line)}
+.ta-person>span:first-child {flex:1;min-width:0}
+.ta-person small {display:block}
+.ta-person .mini-btn {width:44px;height:44px}
+.ta-idea {display:flex;align-items:center;gap:6px;color:var(--teal);font-size:var(--meta);font-weight:600}
+.ta-missing {color:var(--rust)}
+.ta-unassigned {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+.ta-progress {margin-top:auto;display:grid;gap:9px}
+.ta-progress progress {appearance:none;height:8px;display:block;width:100%;border:0;border-radius:20px;background:var(--sand);accent-color:var(--teal);overflow:hidden}
+.ta-progress progress::-webkit-progress-bar {background:var(--sand)}
+.ta-progress progress::-webkit-progress-value {background:var(--teal);border-radius:20px}
+.ta-progress progress::-moz-progress-bar {background:var(--teal)}
+.ta-history {border-top:1px solid var(--line);padding-top:12px}
+.ta-history summary {font-size:var(--item-title)}
+.ta-history article,.ta-proposal article {display:grid;gap:6px;padding:14px 0;border-bottom:1px dashed var(--line)}
+.ta-editor {overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
+.ta-editor [role=alert] {font-weight:700;color:var(--rust)}
+.ta-editor fieldset {margin:0;padding:0;min-width:0;border:0}
+.ta-editor legend {font-weight:700;margin-bottom:10px;padding:0}
+.ta-editor output {display:block;margin-top:8px}
+.ta-editor .arrow {font-size:inherit}
+.ta-fields {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ta-fields label {align-content:space-between}
+.ta-editor:has(.ta-proposal) {gap:12px}
+.ta-proposal article:first-child {padding-top:0}
+@media(max-width:1050px) {
+  .ta-schedule {display:grid;grid-template-columns:1fr 1fr;gap:16px 25px;padding:24px}
+  .ta-schedule::before {display:none}
+  .ta-schedule .ta-theme,.ta-schedule dl {padding:0}
+  .ta-schedule dl {grid-row:1/3;grid-column:2}
+  .ta-schedule button {justify-self:start}
+}
+@media(max-width:840px) {
+  .ta-admin .grid2,.ta-unassigned {grid-template-columns:minmax(0,1fr)}
+  .ta-schedule {grid-template-columns:minmax(0,1fr);padding:20px}
+  .ta-schedule dl {grid-area:auto;padding-block:12px;border-top:1px dashed var(--line)}
+}
+@media(max-width:480px) {
+  .ta-schedule dl div {display:grid;gap:1px}
+  .ta-person {gap:8px}
+  .ta-idea {font-size:var(--caption);gap:4px}
+  .ta-fields {grid-template-columns:minmax(0,1fr);gap:8px}
+  .ta-fields label {grid-template-columns:minmax(0,1fr) 100px;align-items:center}
+}
+@media(max-width:390px) {
+  .ta-person {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}
+  .ta-idea {grid-column:1}
+  .ta-person .mini-btn {grid-column:2;grid-row:1/3}
+}

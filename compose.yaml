@@ -1,0 +1,81 @@
+name: jam-adasi
+services:
+  signatures:
+    build:
+      context: .
+      target: updater
+    restart: unless-stopped
+    read_only: true
+    init: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:mode=1777,nosuid,nodev
+    volumes:
+      - definitions:/var/lib/clamav
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          (test -s /var/lib/clamav/main.cvd || test -s /var/lib/clamav/main.cld) &&
+          find /var/lib/clamav -maxdepth 1 -type f -name 'daily.c?d' -size +0c -mtime -4 -print -quit | grep -q .
+      start_period: 5m
+      interval: 15s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      target: app
+    depends_on:
+      signatures:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:mode=1777,nosuid,nodev
+    volumes:
+      - database:/app/data
+      - definitions:/var/lib/clamav:ro
+    environment:
+      PUBLIC_URL: https://${JAM_DOMAIN:?JAM_DOMAIN gerekli}
+      TRUST_PROXY: "1"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      STUDENT_DOMAINS: ${STUDENT_DOMAINS:?STUDENT_DOMAINS gerekli}
+      MAIL_SECRET: ${MAIL_SECRET:?MAIL_SECRET gerekli}
+      MAIL_FROM: ${MAIL_FROM:?MAIL_FROM gerekli}
+      SMTP_URL: ${SMTP_URL:?SMTP_URL gerekli}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4173/api/health',{headers:{'X-Forwarded-Proto':'https'}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      start_period: 30s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      JAM_DOMAIN: ${JAM_DOMAIN:?JAM_DOMAIN gerekli}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+      - caddy-config:/config
+
+volumes:
+  database:
+  definitions:
+  tls:
+  caddy-config:

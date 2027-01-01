@@ -1,0 +1,50 @@
+.sf-form{display:grid;gap:24px;min-width:0;overflow-wrap:anywhere;align-content:start}
+.sf-form>*{min-width:0}
+.sf-form h2{font-size:clamp(1.48rem,2.4vw,2rem)}
+.sf-form h3{margin:0 0 7px;font-size:1.12rem}
+.sf-form fieldset{margin:0;padding:0;border:0;align-items:start}
+.sf-form legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.sf-form .grid2{gap:16px}
+.sf-form .grid2 input{height:48px}
+.sf-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.sf-steps button{position:relative;display:flex;justify-content:center;align-items:center;padding:0 4px 14px;gap:8px;min-height:44px;font-size:var(--label);font-weight:700;color:var(--muted)}
+.sf-steps button[aria-current],.sf-steps button:hover{color:var(--ink)}
+.sf-steps button span{display:grid;place-items:center;min-width:26px;height:26px;border-radius:50%;background:var(--sand);font-weight:800;font-size:.81rem}
+.sf-steps button[aria-current] span{background:var(--ink);color:var(--card)}
+.sf-steps button[aria-current]::after{content:'';position:absolute;inset:auto 0 -2px;height:4px;background:var(--sun);border-radius:8px}
+.sf-choices,.sf-shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:12px;margin:12px 0}
+.sf-choices label{background:var(--sand);padding:4px;border-radius:10px}
+.sf-choices label:has(:checked){box-shadow:0 0 0 2px var(--ink)}
+.sf-choices img,.sf-shots img{object-fit:cover;width:100%;aspect-ratio:16/10;border-radius:7px}
+.sf-choices span,.sf-file{display:flex;align-items:center;justify-content:center;gap:8px;font-size:var(--meta);font-weight:700}
+.sf-choices span{padding:9px 3px 6px}
+.sf-file{position:relative;cursor:pointer;min-height:46px;padding:12px 14px;background:var(--sand);border:1px dashed var(--muted);border-radius:9px;overflow:hidden}
+.sf-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.sf-file:focus-within{outline:2px solid var(--ink);outline-offset:3px}
+.sf-file:hover,.sf-choices label:hover{background:var(--highlight)}
+.sf-shots{grid-template-columns:repeat(auto-fill,minmax(min(136px,100%),1fr))}
+.sf-shots>div{position:relative}
+.sf-shots .mini-btn{position:absolute;right:5px;top:5px;background:var(--card);color:var(--ink);box-shadow:var(--lift)}
+.sf-shots .mini-btn:hover{color:var(--card);background:var(--ink)}
+.sf-package{margin-top:14px}
+.sf-package .sf-file{flex:1}
+.sf-package button{font-size:var(--meta);min-height:44px;max-width:100%}
+.sf-package button span{min-width:0;overflow-wrap:anywhere}
+.sf-form .stack>h3{margin-bottom:-7px}
+.sf-status{font-size:var(--meta);font-weight:700}
+.sf-status progress{display:block;width:100%;height:10px;margin-top:8px;accent-color:var(--teal)}
+.sf-error{font-size:var(--label);font-weight:700;color:var(--rust)}
+.sf-actions{padding-top:18px;border-top:1px solid var(--line)}
+.sf-actions [type=submit]{margin-left:auto}
+@media(max-width:600px){
+ .sf-form{gap:18px;padding:18px}
+ .sf-steps button{flex-direction:column;gap:5px;font-size:.84rem;padding:0 0 10px}
+ .sf-choices,.sf-shots{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .sf-choices span{font-size:.79rem;gap:6px}
+ .sf-package .sf-file{flex-basis:100%}
+ .sf-actions .btn{font-size:.91rem;padding:11px 15px}
+}
+@media(max-width:370px){
+ .sf-form{padding:15px}
+ .sf-actions .btn{padding-inline:10px}
+}

@@ -103,3 +103,27 @@
   .doc-page:has(.doc-frame),.doc-display,.doc-frame,.doc-art {display:block;width:100%;max-width:none;margin:0;padding:0;outline:0;box-shadow:none;break-inside:avoid}
   .doc-frame .doc-art {height:99vh}
 }
+.doc-settings summary strong {display:flex;align-items:center;gap:12px;font-size:var(--item-title);letter-spacing:-.02em}
+.doc-settings summary::-webkit-details-marker {display:none}
+.doc-settings[open] summary .badge svg {transform:rotate(180deg)}
+.doc-settings form {margin-top:24px;padding-top:24px;border-top:1px dashed var(--line)}
+.doc-page [role=alert] {color:var(--rust);font-weight:600}
+.doc-templates textarea {font-weight:400;resize:vertical}
+.doc-ledger {list-style:none;padding:0;margin:0}
+.doc-ledger li {display:flex;align-items:center;gap:15px;justify-content:space-between;padding:15px 0;border-top:1px dashed var(--line)}
+.doc-ledger li:last-child {padding-bottom:0}
+.doc-ledger li>div {min-width:0}
+.doc-ledger li>div:nth-child(2) {max-width:52%}
+.doc-ledger .badge {flex-shrink:0}
+.doc-ledger p {margin-top:3px}
+.doc-settings .stack label.row {align-items:flex-start;flex-wrap:nowrap}
+.doc-settings input[type=checkbox] {margin-top:3px}
+.doc-tabs a {white-space:normal}
+.doc-stub strong {color:#123955}
+@media(max-width:680px) {
+  .doc-ledger li {flex-wrap:wrap}
+  .doc-ledger li>div:nth-child(2) {max-width:100%}
+  .doc-settings .grid2 {grid-template-columns:1fr}
+  .doc-details dl>div {flex-wrap:wrap}
+  .doc-details dd {text-align:left}
+}

@@ -1,0 +1,10 @@
+# Sürüm notları
+
+## 1.0.0 · 1 Ocak 2027
+
+- Tarayıcıda çalışan tasarım, kalıcı SQLite kayıtları ve etkinlik bazında yetkilendirilmiş TypeScript API’si ile birleştirildi. Önceki prototipin tarayıcı kayıtları gerçek hesap veya başvuru olarak içe aktarılmaz.
+- Ada haritası, yönlendirmeler, etkinlik seçimi, mobil formlar ve açık/koyu görünüm yenilendi. Sayfa modülleri ile ihtiyaç duyulan stil dosyaları gezinme sırasında yüklenir.
+- Hesap etkinleştirme, başvuru, kontenjan, yedek daveti, eğitim, yoklama, hakediş, takım, sürümlü teslim ve jüri akışları birbirine bağlandı.
+- Duyurular, e-posta kuyruğu, moderasyon, sertifikalar, kaynaklar, bütçe ve etkinlik karşılaştırmaları eklendi.
+- Üç örnek kamp, yetki ve eşzamanlılık testleri, gerçek tarayıcı senaryoları, ölçüm aracı, yedekleme ve dağıtım dosyaları eklendi.
+- Bu sürüm yerelde doğrulandı. Canlı HTTPS yayını, GitHub aktarımı, gerçek posta teslimi ve harici virüs tarama hizmeti doğrulaması yerel teslimin dışında kaldı.

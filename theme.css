@@ -1,0 +1,149 @@
+/* Each event shares a light paper and a dark harbour palette. */
+html{scroll-padding-top:132px}
+html[data-font=serif] .pano-text h1,html[data-font=serif] .hm-intro h2{font-family:var(--font-display)}
+@media screen{
+  :root[data-mode=dark]{
+    color-scheme:dark;
+    --paper:#0e2230;--card:#152f41;--sand:#203d50;--ink:#fffaea;--muted:#bad0db;
+    --hover:#fff;--line:#3a5363;--teal:#7be4cc;--rust:#ffac93;
+    --highlight:color-mix(in srgb,var(--sun) 17%,var(--card));
+    --lift:0 2px 6px #0001,0 12px 32px -12px #020e1f4a;
+  }
+  [data-mode=dark] #footer,[data-mode=dark] .atlas-scene{--ink:#082032;--card:#fffaea;--paper:#fff8e8}
+  [data-mode=dark] .btn.sun,[data-mode=dark] .btn.sun:hover,[data-mode=dark] .skip,
+  [data-mode=dark] .hm-cover button,[data-mode=dark] .week-strip button[aria-pressed=true],
+  [data-mode=dark] .gm-bookmark:is(:hover,:focus-visible,[aria-pressed=true]),
+  [data-mode=dark] .gm-poll label:has(:checked),[data-mode=dark] .gm-scale input:checked+span,
+  [data-mode=dark] .al-heart:is(:hover,[aria-pressed=true]),[data-mode=dark] .al-view .al-circle:hover,
+  [data-mode=dark] .lr-members button[aria-pressed=true],[data-mode=dark] .lr-pass>span.in,
+  [data-mode=dark] .ac-choice.ac-expected:hover,[data-mode=dark] .ac-choice.ac-expected:hover small,
+  [data-mode=dark] .ada-play .ap-controls button:hover{color:#102f47}
+  [data-mode=dark] .btn.sun{box-shadow:0 3px color-mix(in srgb,var(--sun) 65%,#142f45)}
+  [data-mode=dark] .hm-drawing {--ink:#123955;--card:#fffdf5;--paper:#fff8e8}
+  [data-mode=dark] .hm-stitch{color:var(--muted)}
+}
+#page[aria-busy=true]{cursor:progress}
+#page[aria-busy=true]::before{content:'';position:fixed;inset:0 auto auto 0;height:3px;background:var(--sun);z-index:25;animation:ada-loading 2s .22s ease-out forwards}
+@keyframes ada-loading{from{width:0}to{width:95%}}
+.request-error{color:var(--rust);font-weight:600;margin-top:12px}
+.island-tools [data-theme]{width:var(--tool);padding:0}
+.island-tools [data-account]{overflow:hidden}
+.map-nav{display:flex;align-items:center;gap:clamp(20px,2.4vw,48px);font-size:clamp(.9rem,1.15vw,1.2rem);font-weight:700;text-shadow:0 1px 5px #003555}
+.map-nav a{padding:10px 0}
+.map-nav a:hover{text-decoration:underline 2px var(--sun);text-underline-offset:6px}
+.sea-tools [data-theme],.mail-bell,.menu-context [data-theme]{display:grid;place-items:center;position:relative;width:40px;height:40px;min-height:40px;border-radius:50%}
+.sea-tools [data-theme]:hover,.mail-bell:hover,.menu-context [data-theme]{background:var(--sand)}
+.mail-bell b{position:absolute;top:-2px;right:0;display:grid;place-items:center;font-size:.68rem;line-height:1;min-width:18px;height:18px;border-radius:12px;background:var(--sun);color:#123955;padding:0 4px;box-shadow:0 0 0 2px var(--card)}
+.context-bar{background:color-mix(in srgb,var(--sand) 56%,var(--card));border-top:1px solid var(--line);font-size:.875rem}
+.context-bar>.wrap,.event-switch,.season-list button{display:flex;align-items:center;gap:10px}
+.context-bar>.wrap{justify-content:space-between}
+.context-bar>.wrap>span{color:var(--muted);white-space:nowrap;font-size:.82rem;font-weight:600}
+.event-switch{min-height:42px;font-weight:700;min-width:0}
+.event-switch span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.event-switch:hover span{text-decoration:underline;text-underline-offset:4px}
+.season-list{max-height:52vh;overflow:auto;margin-bottom:20px}
+.season-list button{width:100%;text-align:left;padding:14px 12px;border-radius:12px;gap:16px}
+.season-list img{width:72px;height:54px;object-fit:cover;border-radius:7px;flex:none}
+.season-list span{flex:1;min-width:0;overflow-wrap:anywhere}
+.season-list small{display:block;color:var(--muted);margin-top:5px}
+.season-list button[aria-current=true],.season-list button:hover{background:var(--sand)}
+.menu-context{gap:6px;flex-wrap:nowrap;margin-bottom:16px}
+.menu-context [data-theme]{flex:none}
+.rolebar{display:block}
+.rolebar nav{position:relative;gap:clamp(1rem,2.3vw,2.2rem)}
+.rolebar a[aria-current]{background:linear-gradient(transparent 62%,var(--highlight) 62%) center/100% 1.4em no-repeat}
+.rolebar a{min-height:52px}
+#baj27 .sea{--book:var(--font-display);--hi:var(--sun)}
+#baj27 .ocean .paper-edge{color:var(--page-edge,#fff8e8)}
+[data-mode=dark] #baj27{--page-edge:#0e2230}
+#baj27 .sea .hm-where p{display:flex;align-items:center;gap:.56em}
+#baj27 .sea .hm-where p+p{margin-top:.6em}
+#baj27 .sea .hm-where svg{width:1.04em;height:1.04em}
+#baj27 .sea .hm-where p+p svg{width:1.22em;height:1.22em}
+#baj27 .sea .aboard{margin-top:1.85cqw}
+.hm-compass{position:absolute;bottom:3.2cqw;right:4%;display:flex;align-items:center;gap:1.35rem;font-size:clamp(.82rem,1.19cqw,1.05rem);font-weight:650;text-shadow:0 1px 4px #033356;letter-spacing:0}
+.hm-compass button{display:flex;align-items:center;gap:.6em;background:#073454aa;border:1px solid #fff9db77;border-radius:60px;color:#fffae9;min-height:42px;padding:8px 16px;font-weight:700}
+.hm-compass button:hover{background:#053454}
+.hm-empty{padding-block:24px}
+#baj27.compact .sea .ocean{height:auto;min-height:min(62vw,650px);display:flex;align-items:center;padding:clamp(110px,10vw,170px) 5% clamp(105px,9vw,160px)}
+#baj27.compact .sea .map-art{inset:0;width:100%;height:100%;object-fit:cover;mask-image:none}
+#baj27.compact .sea .ocean::before{z-index:0;background:linear-gradient(90deg,#062a42ef,transparent 90%),linear-gradient(180deg,#03263ba8,transparent 48%,#04253999)}
+#baj27.compact .sea .island-title{position:relative;inset:auto;width:min(60%,860px);text-align:left}
+#baj27.compact .sea h1{width:100%;display:block;transform:none;font-size:clamp(3rem,7.2cqw,7rem);line-height:1;margin:0 0 28px;overflow-wrap:anywhere}
+#baj27.compact .sea h1 em{display:inline}
+#baj27.compact .sea :is(.brush,.starlet,.rose){display:none}
+#baj27.compact .sea .aboard{margin-inline:0}
+@media(max-width:1150px){.map-nav{gap:20px}.direct-nav a:nth-last-child(1){display:none}}
+@media(max-width:990px){.map-nav{display:none}.rolebar a{min-height:46px;font-size:.875rem}}
+@media(max-width:740px){
+ .sea-tools{gap:5px}.sea-tools [data-theme]{display:none}
+ .hm-compass{gap:10px;bottom:3.5cqw;font-size:.77rem}
+ .hm-compass button{padding-inline:10px;min-height:38px}
+ .rolebar nav{width:100%;padding-inline:5%}
+ .context-bar>.wrap{gap:16px}
+ .context-bar>.wrap>span{font-size:.75rem}
+ .event-switch{font-size:.81rem;gap:7px}
+}
+@container(max-width:620px){
+ #baj27 .sea .hm-where{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 12px;padding:0 8px}
+ #baj27 .sea .hm-where p+p{margin:0}
+ #baj27 .sea .hm-where p+p:before{display:none}
+ #baj27 .sea .hm-where p{gap:5px}
+ #baj27 .sea .aboard{margin-top:3.25cqw}
+ #baj27 .sea .ocean{height:calc(118cqw + 108px)}
+ #baj27 .sea .map-art,#baj27 .sea .ports{bottom:42px}
+ #baj27 .sea .map-art{mask-image:linear-gradient(transparent,#000 6%,#000 85%,transparent)}
+ #baj27 .sea .rose{display:none}
+ .hm-compass{bottom:20px;left:4%;justify-content:space-between;font-size:clamp(.688rem,2.9cqw,.875rem);color:#fff9dd}
+ .hm-compass button{font-size:inherit;gap:5px}
+ .hm-compass button svg{width:15px}
+ #baj27.compact .sea .island-title{width:100%}
+ #baj27.compact .sea .hm-where{padding:0;justify-content:start;flex-direction:column}
+ #baj27.compact .sea .hm-where p{font-size:.95rem}
+}
+@media(max-width:420px){
+ .context-bar>.wrap>span{display:none}
+ .event-switch{justify-content:space-between}
+ .context-bar .event-switch{width:100%}
+ .context-bar .event-switch span{flex:1;text-align:left}
+ .sea-tools .mail-bell{width:32px}
+ .sea-tools .user-journal{padding-inline:8px}
+ .island-tools [data-theme]{display:none}
+ .sea-tools .nav-action{max-width:128px;padding:6px 12px}
+}
+@media print{.rolebar,.context-bar,.page-nav{display:none!important}}
+/* Keep the navigation above the windmill and let the island meet the shoreline. */
+#baj27 .sea .hm-where p+p{display:flex}
+#baj27 .sea .hm-where p{overflow-wrap:anywhere}
+#baj27 .sea .island-title h1{max-width:100%}
+#baj27 .sea .island-title .aboard{max-width:100%}
+#baj27 .sea .hm-compass button{white-space:nowrap;flex:none}
+@container(min-width:621px){
+ #baj27:not(.compact) .sea .map-art{height:89%;width:81%;right:0}
+ #baj27:not(.compact) .sea .ports{position:absolute;inset:6.3% 1.7% 0 3.8%}
+ #baj27:not(.compact) .sea h1{font-size:calc(9.55cqw * var(--title-scale));margin-bottom:4.65cqw}
+ #baj27:not(.compact) .sea .rose{width:5.8cqw;bottom:2.55cqw}
+ #baj27 .sea .hm-compass{gap:0;min-height:44px;background:#062f4de0;box-shadow:0 2px 6px #08375d29;border-radius:44px;backdrop-filter:blur(8px)}
+ #baj27 .sea .hm-compass [data-clock]:not(:empty){padding:0 16px 0 20px;border-right:1px solid #fff9db77}
+ #baj27 .sea .hm-compass button{background:transparent;border:0}
+ #baj27 .sea .hm-compass button:hover{text-decoration:underline;text-underline-offset:4px}
+}
+@container(min-width:621px) and (max-width:840px){
+ #baj27:not(.compact) .sea .island-title{width:32cqw}
+ #baj27:not(.compact) .sea .aboard{min-height:40px}
+ #baj27:not(.compact) .sea .hm-compass{font-size:.77rem}
+}
+@container(max-width:620px){
+ #baj27 .sea .hm-where p+p{margin:0}
+ #baj27:not(.compact) .sea .island-title h1{font-size:calc(14.5cqw * var(--title-scale))}
+ #baj27:not(.compact) .sea .hm-where{margin-top:7cqw}
+ #baj27:not(.compact) .sea .ocean{height:calc(118cqw + 116px)}
+ #baj27.compact .sea .hm-where p+p{margin-top:6px}
+}
+@container(max-width:370px){
+ #baj27 .sea .hm-compass button .ico:last-child{display:none}
+}
+@media(max-width:430px){
+ .stats-overview .adm-ticket .adm-ticket-copy{padding-right:10px}
+ .stats-overview .adm-ticket h2{font-size:clamp(1.38rem,6.45vw,1.72rem)}
+}
