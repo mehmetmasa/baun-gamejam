@@ -1,0 +1,22 @@
+# Only runtime sources enter the build context.
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!index.html
+!*.js
+!*.css
+!server/
+!server/**
+!scripts/
+!scripts/**
+!pages/
+!pages/**
+!assets/
+!assets/**
+assets/ada.png
+**/.DS_Store
+**/.env*
+**/*.sqlite*
+**/*.db*
+**/*.log
