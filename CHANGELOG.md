@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## 1.0.2 · 1 Ocak 2027
+
+- Jam Adası paleti tüm etkinliklerde ve arşivde sabitlendi. Etkinlik ayarlarından renk seçimi kaldırıldı. Eski kayıtların görselleri ve arşiv verileri korundu.
+- Üç etkinlikte ve iki temada ana düğme, başlık çizgisi ve arşiv renkleri için otomatik kontroller eklendi.
+- GitHub için [kurulum](README.md) ve [örnek hesaplarla deneme](docs/DEMO.md) rehberleri hazırlandı.
+
 ## 1.0.1 · 1 Ocak 2027
 
 - Üç etkinlik kapağının yüksekliği ve ana eylem konumu eşitlendi. Etkinlik ayarları ön izlemesi ana sayfa ile aynı kuralları kullanıyor.

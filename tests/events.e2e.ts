@@ -37,6 +37,7 @@ test('Sistem yöneticisi arşivden taslak oluşturur, görünümü düzenler ve 
   await form.locator('input[name=end]').fill('2099-05-16')
   await form.locator('button[type=submit]').click()
   await page.locator('select[name=logo]').selectOption('compass')
+  assert.equal(await page.locator('.ev-settings input:is([type=color],[name=color])').count(),0)
   await page.locator('select[name=cover]').selectOption('amfi')
   await page.locator('select[name=state]').selectOption('published')
   await page.locator('input[name=quotaProgrammer]').fill('22')

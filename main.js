@@ -89,7 +89,6 @@ const eventLabel=()=>esc(session.event.name)+' · '+session.event.start.slice(0,
 function applyTheme(){
  const html=document.documentElement;
  const config=session.config;
- html.style.setProperty('--sun',config.color);
  html.style.setProperty('--art-footer','url("assets/'+config.background+'.webp")');
  html.style.setProperty('--font-display',({serif:'Georgia,serif',sans:'var(--font-ui)',display:"'Fraunces',Georgia,serif"})[config.font]);
  html.dataset.font=config.font;

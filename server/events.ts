@@ -17,6 +17,7 @@ const dates = {
 }
 const basic = {name:text(90), place:text(150), ...dates}
 const createSchema = z.strictObject({...basic, source:text(64).optional()})
+const brandAccent = '#ffd05b'
 const phase = z.enum(['application','camp','jam','results'])
 
 // Explicit allow list shared by the public response and the editing form.
@@ -26,12 +27,7 @@ const visual = z.object({
   contact:z.union([z.literal(''),z.email().max(180)]),
   rules:z.string().trim().max(6000),
   faq:z.array(z.strictObject({question:text(180),answer:text(1500)})).max(25),
-  color:z.string().regex(/^#[a-fA-F0-9]{6}$/).refine(hex => {
-    // Limit accents to colours readable against dark ink.
-    const [r,g,b] = [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)
-    const linear = (v:number)=>v<=0.04045 ? v/12.92 : ((v+0.055)/1.055)**2.4
-    return .2126*linear(r)+.7152*linear(g)+.0722*linear(b) >= .42
-  }, 'Yazının okunabilmesi için daha açık bir vurgu rengi seçin.'),
+  color:z.literal(brandAccent).default(brandAccent),
   font:z.enum(['sans','serif','display']),
   logo:z.enum(['boat','waves','gamepad-2','sailboat','compass']),
   cover:scene, background:scene, layout:z.enum(['map','compact']), countdown:z.boolean(),
@@ -56,12 +52,13 @@ function defaults(start:string,end:string):Config {
   return {
     description:'Oyun programlama ve tasarım atölyelerinin ardından takımınla bir oyun geliştir.',
     rules:'Başvuru bireyseldir. Takımınla geliştirdiğin oyunda yalnızca kullanma hakkınız olan içeriklere yer verin.',
-    contact:'', faq:[], color:'#ffd05b', font:'display', logo:'boat', cover:'ada', background:'aksam', layout:'map',
+    contact:'', faq:[], color:brandAccent, font:'display', logo:'boat', cover:'ada', background:'aksam', layout:'map',
     countdown:true, quotaProgrammer:16, quotaDesigner:8, replyHours:72, ...defaultJam(start,end)
   }
 }
 export function publicConfig(row:EventRow):Config {
-  return visual.parse({...defaults(row.start,row.end), ...JSON.parse(row.config)})
+  // Ignore legacy accents without changing the saved configuration of archived events.
+  return visual.parse({...defaults(row.start,row.end), ...JSON.parse(row.config), color:brandAccent})
 }
 
 function editable(row:EventRow) {
@@ -93,12 +90,12 @@ export function seed() {
   insert({...main,id:'kis',name:'Kış Jam’i',phase:'jam',start:trDay(now-5*dayMs),end:trDay(now+dayMs),
     deadline:trDay(now-15*dayMs)}, {
     description:'Kış atölyeleri tamamlandı. Takımlar ilk oyunlarını jüriye sunmak için çalışıyor.',
-    color:'#a9e3ea', cover:'gece', background:'teras', logo:'compass', layout:'compact',
+    cover:'gece', background:'teras', logo:'compass', layout:'compact',
     jamStart:now-dayMs,jamEnd:now+dayMs
   })
   insert({...main,id:'2026',start:'2026-05-11',end:'2026-05-17',deadline:'2026-04-25',phase:'results',state:'archived'}, {
     description:'Cuma akşamı amfide iki kelime duyuldu. “Yönünü Bul.” Kırk sekiz saat sonra bir tekne, bir deniz feneri ve bir uçurtma aynı perdede buluştu.',
-    color:'#ffc79b', cover:'kare-5', background:'liman', logo:'sailboat', font:'serif', layout:'compact', countdown:false
+    cover:'kare-5', background:'liman', logo:'sailboat', font:'serif', layout:'compact', countdown:false
   })
 }
 

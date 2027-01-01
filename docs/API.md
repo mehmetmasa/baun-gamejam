@@ -53,7 +53,7 @@ unlink "$jar"
 | POST `/events/settings` | `{name,place,start,end,deadline,phase,state,config,revision}`. Okunan `id` gövdeye konmaz. Eski `revision` ile kayıt reddedilir. |
 | GET `/events/:id/public`, `/events/:id/staff` | Yayımdaki veya arşivdeki etkinliğin genel kataloğu ve görevli listesi. |
 
-`state` alanı `draft`, `published`, `archived` değerlerinden birini alır. `phase` alanı `application`, `camp`, `jam`, `results` olabilir. `config` nesnesini tüm alanlarıyla gönderin. Bu nesne açıklama, iletişim, kurallar, SSS, görünüm, kontenjanlar, yanıt süresi ve `jamStart`, `jamEnd` zamanlarını taşır. Yarışmanın gizli teması `/teams/settings` üzerinden yönetilir.
+`state` alanı `draft`, `published`, `archived` değerlerinden birini alır. `phase` alanı `application`, `camp`, `jam`, `results` olabilir. `config` nesnesinde `color` alanı isteğe bağlıdır. Tek geçerli değer Jam Adası sarısıdır (`#ffd05b`). Bu alan gönderilmezse sunucu aynı değeri kullanır. Geri kalan alanların tamamını gönderin. Bu nesne açıklama, iletişim, kurallar, SSS, görünüm, kontenjanlar, yanıt süresi ve `jamStart`, `jamEnd` zamanlarını taşır. Yarışmanın gizli teması `/teams/settings` üzerinden yönetilir.
 
 ## Dosyalar ve kabul süreci
 

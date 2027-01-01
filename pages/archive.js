@@ -294,7 +294,6 @@ export function mount(root) {
   const archive = root.querySelector('.ar-archive')
   if (archive && detail) {
     const data = detail
-    archive.style.setProperty('--sun',data.config.color)
     archive.querySelector('[data-ar-report]')?.addEventListener('click', () => summaryFile(data))
   }
   root.querySelectorAll('[data-ar-cal]').forEach(button => {

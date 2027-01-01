@@ -1,6 +1,6 @@
 # Jam Adası arayüz standardı
 
-Aynı ekranda sayfalar arasında geçiş yaparken üst menü ve ana eylem yer değiştirmez. Etkinlik değişimi çizimi, logoyu, vurgu rengini ve yapılabilecek işlemi belirler. Açık ve koyu tema aynı yerleşimi kullanır.
+Aynı ekranda sayfalar arasında geçiş yaparken üst menü ve ana eylem yer değiştirmez. Etkinlik değiştiğinde kapak görseli, logo ve kullanılabilir işlemler değişebilir. Renk paleti sabit kalır. Açık ve koyu tema aynı yerleşimi kullanır.
 
 ## Menü ve kapak
 
@@ -38,13 +38,14 @@ Aynı ekranda sayfalar arasında geçiş yaparken üst menü ve ana eylem yer de
 | Ayraç | `--line` | `#DED8C6` | `#3A5363` |
 | Başarı | `--teal` | `#086956` | `#7BE4CC` |
 | Hata | `--rust` | `#AD482B` | `#FFAC93` |
+| Vurgu | `--sun` | `#FFD05B` | `#FFD05B` |
 | Vurgu üzerindeki metin | `--on-sun` | `#102F47` | `#102F47` |
 
-Etkinlik vurgusu Jam Adası’nda sarı, Kış Jam’i’nde açık mavi, 2026 arşivinde şeftali rengidir. Düğmenin alt gölgesi bu renkten türetilir. Seçili sekmelerde dolu yüzey, seçili menü bağlantısında çizgi, klavye odağında çerçeve kullanılır. Koyu temada renkler değişirken oyun görselleri ve basılı sertifika tasarımı korunur.
+Ana düğme, başlık çizgisi ve menü vurgusu tüm etkinliklerde Jam Adası sarısını kullanır. Eski etkinliklerde kaydedilmiş renkler arşiv görünümünü etkilemez. Düğmenin alt gölgesi ortak vurgu renginden türetilir. Seçili sekmelerde dolu yüzey, seçili menü bağlantısında çizgi, klavye odağında çerçeve kullanılır. Koyu temada renkler değişirken oyun görselleri ve basılı sertifika tasarımı korunur.
 
 ## Tekrar kontrol
 
-`npm run test:e2e` içindeki [yerleşim testleri](../tests/layout.e2e.mjs), üç etkinliği açık ve koyu temada 320, 390, 540, 620, 621, 768, 999, 1024, 1200, 1466 ve 1920 pikselde karşılaştırır. Kapakların yüksekliğini, tarih ve ana düğme koordinatlarını, etkinlik seçicinin hizasını ve öğelerin çakışıp çakışmadığını denetler. Üst menünün ekran görüntüsünde aktif Program ve üzerine gelinen Game Jam çizgileri 55, 56 ve 57. satırlarda ölçülür. İlk satırın koordinatı sıfırdır.
+`npm run test:e2e` içindeki [yerleşim testleri](../tests/layout.e2e.mjs), üç etkinliği açık ve koyu temada 320, 390, 540, 620, 621, 768, 999, 1024, 1200, 1466 ve 1920 pikselde karşılaştırır. Kapakların yüksekliğini, düğme ve başlık çizgisinin rengini, tarih ve ana düğme koordinatlarını, etkinlik seçicinin hizasını ve öğelerin çakışıp çakışmadığını denetler. Üst menünün ekran görüntüsünde aktif Program ve üzerine gelinen Game Jam çizgileri 55, 56 ve 57. satırlarda ölçülür. İlk satırın koordinatı sıfırdır.
 
 `npm run test:ui` geçici veritabanı ve yerel Chrome kullanır. Ziyaretçi sayfaları ile başvuru sahibi, katılımcı, eğitmen, yardımcı eğitmen, jüri, organizatör ve sistem yöneticisi ekranlarını açar. 69 sayfa ve durumun her birinde 1466 ve 390 pikselde iki tema, 320 pikselde açık tema ve 768 pikselde koyu tema denetlenir. Sonuçta 414 görünüm ölçülür ve 276 tam sayfa görüntüsü kaydedilir.
 

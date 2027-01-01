@@ -43,8 +43,10 @@ test('Yeni taslakta roller ve özel bilgiler aktarılmaz. Aynı yıl içinde bir
 test('20 · Yeni etkinlikteki görsel değişiklikler kaynak arşivin temasını değiştirmez.',async ()=>{
   const old=one('SELECT config FROM events WHERE id=?','2026')!.config
   const id=await create({...future,source:'2026'})
+  run("UPDATE events SET config=json_set(config,'$.color','#bbddff') WHERE id=?",id)
   const {agent,fields}=await read(id)
-  const config={...fields.config,color:'#bbddff',logo:'waves',font:'sans',background:'amfi',cover:'atolye',
+  assert.equal(fields.config.color,'#ffd05b')
+  const config={...fields.config,logo:'waves',font:'sans',background:'amfi',cover:'atolye',
     faq:[{question:'Hangi tarihlerde?',answer:'8–15 Haziran'}]}
   await agent.post('/api/events/settings').send({...fields,state:'published',config}).expect(200)
   const visitor=await as(0)
@@ -73,11 +75,11 @@ test('Etkinlik yetkisi güncel sürüme göre uygulanır. Eski form yeni veriler
   assert.equal(one('SELECT name FROM events WHERE id=?',id)!.name,'Organizatörün kampı')
 })
 
-test('Geçersiz tarihler, izinsiz alanlar, düşük kontrast ve dolu kontenjan engellenir.',async ()=>{
+test('Geçersiz tarihler, izinsiz alanlar, farklı vurgu renkleri ve dolu kontenjan engellenir.',async ()=>{
   const {agent,fields}=await read('2027')
   await agent.post('/api/events').send({...future,deadline:'2099-01-01'}).expect(422)
   await agent.post('/api/events/settings').send({...fields,end:'2027-01-01'}).expect(422)
-  for(const patch of [{jamStart:fields.config.jamEnd},{color:'#0a0300'},{cover:'../private'},{theme:'sızma'}]){
+  for(const patch of [{jamStart:fields.config.jamEnd},{color:'#0a0300'},{color:'#bbddff'},{cover:'../private'},{theme:'sızma'}]){
     await agent.post('/api/events/settings').send({...fields,config:{...fields.config,...patch}}).expect(422)
   }
   await agent.post('/api/events/settings').send({...fields,config:{...fields.config,quotaProgrammer:0}}).expect(409)

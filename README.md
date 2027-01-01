@@ -1,82 +1,70 @@
-# Jam Adası
+# Jam Adası · BAÜN Game Jam
 
-Balıkesir Üniversitesi Bilgisayar Mühendisliği · İleri İnternet Programlama
+Balıkesir Üniversitesi Bilgisayar Mühendisliği · İleri İnternet Programlama dönem projesi
 
-Oyun geliştirme kampı ve Game Jam için başvuru, eğitim, takım çalışması, oyun teslimi ve arşiv aynı etkinlik kaydı üzerinden yürütülür. Arayüz Türkçedir. Sunucu TypeScript, Express ve SQLite kullanır. İstemci, tarayıcının ES modüllerini yükler.
+Jam Adası, bir oyun geliştirme kampını başvurudan sonuçların açıklanmasına kadar yönetir. Öğrenciler atölyelere katılır, takımlarıyla oyun geliştirir ve sürümlerini teslim eder. Jüri oyunları puanlar. Ziyaretçiler arşivden önceki yılların oyunlarını tarayıcıda oynayabilir.
 
-## Yerelde başlatma
+[Kurulum](#kurulum) · [Örnek hesaplar](docs/DEMO.md) · [Proje raporu](output/pdf/Jam-Adasi-Proje-Raporu.pdf) · [API](docs/API.md) · [Test sonuçları](docs/TEST.md)
 
-Node.js 22.23.x ve npm ile doğrulandı. ZIP paketini açtıktan sonra `package.json` bulunan klasörde çalıştırın.
+![Jam Adası ana sayfasında İskele, Atölye, Değirmen ve Amfi duraklarını gösteren etkileşimli kamp haritası](docs/images/jam-adasi.jpg)
+
+## Kurulum
+
+Node.js 22.18 veya üzeri ve npm gerekir. Proje Node.js 22.23.4 ile test edildi.
 
 ```sh
+git clone https://github.com/mehmetmasa/baun-gamejam.git
+cd baun-gamejam
 npm ci
-npm start
+npm run dev
 ```
 
-[Jam Adası’nı açın](http://127.0.0.1:4173/). Sunucu hem arayüzü hem API’yi sunar. Kod değişikliğinde otomatik yeniden başlatma için `npm run dev` kullanılabilir. Dosya olarak açılan HTML veya statik sunucu oturum ve veritabanı işlemlerini çalıştıramaz.
+[Jam Adası’nı tarayıcıda açın](http://127.0.0.1:4173/?event=2027#/). Express, arayüzü ve API’yi aynı adresten sunar. İlk açılışta örnek veriler `data/development.sqlite` içine yüklenir. Yerel deneme için `.env` dosyası gerekmez. Otomatik yeniden başlatmayı kapatmak için `npm start` kullanın.
 
-İlk açılışta geçişler uygulanır, sentetik kayıtlar `data/development.sqlite` içine yüklenir. Sonraki açılışlar değişiklikleri korur. Test amaçlı yeni bir veri kümesi gerekirse boş bir dosya yolu belirleyin.
+> **Yerel demo** parolasız örnek hesaplar içerir. Yalnızca kurgusal bilgiler ve [örnek transkript](server/fixtures/sentetik-transkript.pdf) kullanın. Gerçek öğrenci belgelerini demo ortamına yüklemeyin.
 
-```sh
-DATABASE_PATH=data/ikinci-gosterim.sqlite PORT=4174 npm start
-```
+## Üç etkinliği deneyin
 
-**Yerel demo yalnızca sentetik veriler içindir.** Demo hesapları parolasız açılır. Deneme kayıtlarında tek kullanımlık bağlantı arayüzde görünür. Gerçek öğrencilerin kimlik bilgilerini ve transkriptlerini bu ortama yüklemeyin. Gerçek posta gönderimi için SMTP, üretim yüklemeleri için çalışan ClamAV ve güncel imzalar gerekir.
+[Giriş yap](http://127.0.0.1:4173/?event=2027#/giris) sayfasından örnek bir kişi seçin. Ana sayfadaki **Etkinlik değiştir** düğmesiyle kamp değiştirebilirsiniz. Açık veya koyu görünüm tercihiniz ve Jam Adası’nın renk paleti tüm kamplarda korunur.
 
-## Gösterim akışı
-
-| Etkinlik | Nasıl denenir |
+| Etkinlik | İlk deneme |
 | --- | --- |
-| [Jam Adası 2027](http://127.0.0.1:4173/?event=2027#/) | 25 Nisan 2027 saat 23.59’a kadar başvurular açık. Kamp 10–16 Mayıs. Başvuru sahibi Lale Duru’nun örnek transkripti ve önceki ret kaydı var. |
-| [Kış Jam’i](http://127.0.0.1:4173/?event=kis#/jam) | İlk kurulum anından 24 saat önce başlar ve 24 saat sonra kapanır. Takım alanı, teslim ve jüri akışları denenebilir. Süre yeniden başlatınca uzamaz. |
-| [2026 arşivi](http://127.0.0.1:4173/?event=2026#/arsiv/2026) | Üç oynanabilir oyun, sonuçlar, kamp albümü ve geçmiş etkinliğin teması. [Örnek belge](http://127.0.0.1:4173/#/belge/ADA-26-014) için doğrulama kodu `ADA-26-014`. |
+| [Jam Adası 2027](http://127.0.0.1:4173/?event=2027#/) | Lale Duru ile başvuruyu izleyin. Organizatör Okan Demir ile aday inceleme ve davet adımlarını açın. |
+| [Kış Jam’i](http://127.0.0.1:4173/?event=kis#/jam) | Deniz Kaya ile takımı inceleyin ve bir oyun sürümü gönderin. Örnek yarışma ilk kurulumdan 24 saat sonra kapanır. |
+| [2026 arşivi](http://127.0.0.1:4173/?event=2026#/arsiv/2026) | Üç oyunu oynayın, sonuçlara göz atın ve [örnek sertifikayı](http://127.0.0.1:4173/#/belge/ADA-26-014) doğrulayın. |
 
-[Giriş sayfasında](http://127.0.0.1:4173/#/giris) bir örnek hesap seçin. Aynı kullanıcıya birden fazla rol atanabilir. Farklı oturumları aynı anda göstermek için ayrı tarayıcı profilleri kullanın. Bir etkinlikten diğerine üst çubuktaki etkinlik adına veya ana sayfadaki **Etkinlik değiştir** düğmesine basarak geçin.
+[Demo rehberinde](docs/DEMO.md) tüm roller, QR yoklama, takım oluşturma ve mevcut verileri koruyarak yeni bir deneme başlatma adımları bulunur.
 
-| Rol | Örnek kişi | Denenecek işlem |
-| --- | --- | --- |
-| Ziyaretçi | Oturum açılmaz | Haritayı keşfetme, program, oyunlar, arşiv ve belge kontrolü |
-| Başvuru sahibi | Lale Duru | Başvuruyu izleme, daveti kabul veya ret |
-| Katılımcı | Deniz Kaya | Yoklama, fikir kartı, takım ve Kış Jam’i için yeni oyun teslimi |
-| Eğitmen | Selin Acar | Atölyede soru yanıtlama, materyal, QR ve gerçekleşen süre |
-| Yardımcı eğitmen | Can Eren | Atandığı atölyeler, destek talepleri ve kendi hakedişi |
-| Jüri | Nehir Kurt | Kesinleştirilen oyunları taslak olarak puanlama ve onay |
-| Organizatör | Okan Demir | Aday inceleme, eğitimler, takımlar, ücretler, bütçe, raporlar ve yayın |
-| Sistem yöneticisi | Ada Yel | Yeni kamp açma, ayar kopyalama, rol atama ve arşivleme |
+## Proje yapısı
 
-### Başvurudan takıma
-
-1. Yeni bir örnek başvuru için **Kampa başvur** ve **Hesap oluştur** adımlarına gidin. Yerel denemede `aday01@example.test` gibi kullanılmamış bir adres seçin. Bağlantıyı açıp parola belirleyin. `server/fixtures/sentetik-transkript.pdf` dosyasını kullanabilirsiniz.
-2. Organizatör hesabında **Kamp yönetimi → Başvurular** bölümünü açın. Transkripti kontrol edin, öğrenciliği doğrulayın, değerlendirme kaydedin ve gerekçe girerek davet gönderin. Üniversite adresi doğrulaması ve öğrencilik kontrolü ayrı adımlardır. OBS bağlantısı yoktur.
-3. Başvuru sahibi daveti kabul edince etkinlikteki katılımcı rolü otomatik olarak açılır. Kontenjanı hem bekleyen davetler hem kesin kayıtlar kullanır.
-4. Eğitim için önce eğitmen hesabından yoklama açın. Katılımcı hesabında sekiz haneli kodu girin. QR bağlantısının fiziksel telefondan açılması için `PUBLIC_URL` telefonun erişebileceği bir adres olmalıdır.
-5. Takım dağılımını yapmadan önce etkin katılımcı sayısını ve alanlarını ayarlardaki takım sayısıyla eşleştirin. Oyun teslimi başlamışsa mevcut takımlarda gerekçeli üye değişikliği kullanılabilir.
+| Konum | İçerik |
+| --- | --- |
+| [main.js](main.js) ve [pages/](pages/) | JavaScript ES modülleri, gezinme, etkinlik seçimi ve role göre açılan ekranlar |
+| [styles.css](styles.css) ve [theme.css](theme.css) | Ortak bileşenler, renkler, tipografi ve açık/koyu tema |
+| [server/](server/) | TypeScript, Express 5 ve SQLite ile oturum, yetkilendirme, başvuru, eğitim, jüri ve dosya işlemleri |
+| [scripts/](scripts/) ve [tests/](tests/) | Yedekleme, geri yükleme, performans ölçümü ve otomatik kontroller |
 
 ## Doğrulama
 
-```sh
-npm run check
-npm test
-npm run test:e2e
-npm run test:ui
-npm run test:performance
-npm audit --omit=dev
-```
+| Komut | Kapsam |
+| --- | --- |
+| `npm run check` | TypeScript tür denetimi |
+| `npm test` | İş kuralları, API, erişim izinleri ve eşzamanlı işlemler |
+| `npm run test:e2e` | Chrome’da başvurudan oyun teslimine kadar kullanıcı akışları, kapak ölçüleri ve menü hizası |
+| `npm run test:ui` | Mobil ve masaüstü ekranlarında taşma, kontrast ve tema kontrolleri. Galeri `output/arayuz/index.html` dosyasına yazılır. |
+| `npm run test:performance` | Oturum, takvim, başvuru ve oyun teslimi için yerel yük ölçümü |
 
-Tarayıcı testleri yüklü Google Chrome’u kullanır. Başka bir uyumlu Chromium için `CHROME_PATH` tanımlanabilir. `EVIDENCE_DIR` verilirse destekleyen senaryolar ekran görüntüsü kaydeder. Test ve ölçüm komutları POSIX kabuğu ile çalışır. Üretim ayarları testi geçici dosya oluşturur, iş akışı testlerinin verileri bellekte kalır.
+Test betikleri POSIX kabuğu kullanır. Tarayıcı testleri için Google Chrome kurun veya `CHROME_PATH` ile uyumlu bir Chromium yürütülebilir dosyası belirtin.
 
-## Teslim belgeleri
+## Dağıtım
 
-- [Arayüz standardı ve karşılaştırma galerisi](docs/ARAYUZ.md)
-- [Dönem projesi raporu](output/pdf/Jam-Adasi-Proje-Raporu.pdf) ve [test sonuçları](docs/TEST.md)
-- [Mimari ve teknoloji seçimleri](docs/MIMARI.md), [veri modeli ve ER diyagramları](docs/ER.md), [API](docs/API.md), [yetki matrisi](docs/YETKILER.md)
-- [Güvenlik değerlendirmesi](docs/GUVENLIK.md), [dosya ve saklama kuralları](docs/DOSYALAR.md), [yedekleme](docs/YEDEKLEME.md)
-- [Docker Compose, Caddy ve HTTPS kurulumu](docs/DAGITIM.md), [sürüm notları](CHANGELOG.md)
+Uygulama SQLite veritabanını ve yüklenen dosyaları kalıcı diskte saklar. Davet süreleri, posta kuyruğu ve sertifika üretimi için Node.js sürecinde zamanlanmış görevler çalışır. Mevcut kurulum [Docker Compose, Caddy ve ClamAV](docs/DAGITIM.md) kullanır. Üretim değişkenleri [.env.example](.env.example) dosyasındadır.
 
-## Kapsam ve sınırlar
+**Vercel kullanacaksanız** Express API’sini kalıcı diski olan ve sürekli çalışan bir sunucuda tutabilirsiniz. [Vercel Functions dosya sistemi](https://vercel.com/docs/functions/runtimes#file-system-support) yerel SQLite veritabanı için kalıcı depolama sağlamaz. Arayüzü ayrı yayımlarken yalnızca istemci dosyalarını sunun, `/api/*` isteklerini [aynı alan adı üzerinden API’ye yönlendirin](https://vercel.com/docs/routing/rewrites) ve sunucudaki `PUBLIC_URL` değerini tarayıcıda açılan HTTPS adresiyle eşleştirin.
 
-Yerel teslimde dış depo veya internet adresi oluşturulmadı. Üretim için sistem yöneticisi, alan adı, posta hizmeti ve virüs tarama altyapısı ayrıca yapılandırılır. Yapılandırılmış bir SMTP sunucusu yoksa gönderim hatası kaydedilir ve ilgili işlem korunur. İzinli üniversite alanları ve örnek bölüm listeleri kurum tarafından doğrulanmalıdır.
+## Belgeler
 
-Tema seçenekleri yerel logo ve görsel koleksiyonundan seçilir. Harita, ada görseli ve sığan başlıklarla kullanılır. Diğer etkinliklerde aynı yükseklikte bir görsel kapak kullanılır. Uzun içerikler gerektiğinde kapağı genişletir. HTML5 oyunları kaynakları içine gömülü tek HTML dosyasıyla çalışır. Diğer dağıtımlar için HTTPS indirme bağlantısı kabul edilir. Sayısal raporlar CSV ve Excel uyumlu XML olarak dışa aktarılabilir. İstatistik raporunda PDF için yazdırma ekranı, sertifikalarda doğrudan PDF üretimi kullanılır.
-
-Yerel simgelerin lisansı [Lucide](assets/lucide-LICENSE.txt) dosyasındadır. Yazı tiplerinin lisansları [OFL](assets/fonts-OFL.txt) dosyasında yer alır.
+- [Mimari](docs/MIMARI.md) · [Veri modeli ve ER diyagramları](docs/ER.md) · [Yetki matrisi](docs/YETKILER.md)
+- [Arayüz standardı](docs/ARAYUZ.md) · [24 kabul senaryosu](docs/TEST.md) · [Sürüm notları](CHANGELOG.md)
+- [Güvenlik](docs/GUVENLIK.md) · [Dosya ve saklama kuralları](docs/DOSYALAR.md) · [Yedekleme](docs/YEDEKLEME.md)
+- [Lucide simge lisansı](assets/lucide-LICENSE.txt) · [Yazı tipi lisansları](assets/fonts-OFL.txt)

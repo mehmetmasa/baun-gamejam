@@ -174,7 +174,7 @@ erDiagram
     users |o--o{ team_support : responder
 ```
 
-- `jam_settings.theme` gizli yarışma konusudur. Etkinliğin herkese açık renk ve görsellerinden ayrı tutulur. `idea_cards` anahtarı `(event_id, user_id)` çiftidir.
+- `jam_settings.theme` gizli yarışma konusudur. Etkinliğin herkese açık görsellerinden ayrı tutulur. `idea_cards` anahtarı `(event_id, user_id)` çiftidir.
 - `team_members` aynı çifti birincil anahtar olarak kullanır. `(event_id, team_id)` ikilisi `teams(event_id, id)` kaydına bağlanır. Böylece başka etkinliğin takımıyla ilişki kurulamaz. `active_team_name` yalnız etkin takımların aynı etkinlikte aynı adı almasını engeller.
 - Katılımcı rolü kaldırılınca `revoke_membership` ilgili takım üyeliğini siler. `unassign_departed_tasks` ayrılan üyeye atanmış görevleri tekrar sahipsiz hâle getirir. `team_history` oluşturma ve değişiklik anındaki kadroyu saklar.
 

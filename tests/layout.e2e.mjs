@@ -34,14 +34,24 @@ async function record(page,label){
   if(process.env.EVIDENCE_DIR)await page.screenshot({path:join(process.env.EVIDENCE_DIR,label+'.png')})
 }
 
-test('Harita, kış ve arşiv kapakları aynı yükseklikte kalır, bilgi ve düğme hizası korunur',async t=>{
+test('Harita, kış ve arşiv kapaklarında yükseklik, hizalama ve vurgu rengi korunur',async t=>{
   const page=await open(t)
   const expected=new Map()
+  const checkAccent=async(selector,label)=>{
+    const colors=await page.locator(selector).evaluate(el=>[
+      getComputedStyle(document.documentElement).getPropertyValue('--sun').trim(),
+      getComputedStyle(el).getPropertyValue('--sun').trim(),
+      getComputedStyle(el).backgroundColor
+    ])
+    assert.deepEqual(colors,['#ffd05b','#ffd05b','rgb(255, 208, 91)'],label)
+  }
   for(const event of ['2027','kis','2026']){
     await page.goto('/?event='+event+'#/')
     await page.locator('.aboard').waitFor()
     for(const mode of ['light','dark']){
       if(await page.locator('html').getAttribute('data-mode')!==mode)await page.locator('#siteheader [data-theme]').click()
+      await checkAccent('.aboard',event+' '+mode)
+      assert.equal(await page.locator('.island-title .brush').evaluate(el=>getComputedStyle(el).color),'rgb(255, 208, 91)')
       for(const width of [320,390,540,620,621,768,999,1024,1200,1466,1920]){
         await page.setViewportSize({width,height:width<600?844:796})
         await settle(page)
@@ -63,6 +73,19 @@ test('Harita, kış ve arşiv kapakları aynı yükseklikte kalır, bilgi ve dü
         if(width===1466||width===390)await record(page,label)
       }
     }
+  }
+  // Eski yanıtlarda oturum ve arşiv farklı etkinlik renkleri taşıyabilir.
+  await page.route(/\/api\/(session|events\/2026\/public)$/,async route=>{
+    const response=await route.fetch()
+    const json=await response.json()
+    json.config.color=route.request().url().endsWith('/session')?'#a9e3ea':'#ffc79b'
+    await route.fulfill({response,json})
+  })
+  await page.goto('/?event=kis#/arsiv/2026')
+  await settle(page)
+  for(const mode of ['dark','light']){
+    if(await page.locator('html').getAttribute('data-mode')!==mode)await page.locator('#siteheader [data-theme]').click()
+    await checkAccent('.ar-archive .btn.sun','arsiv/2026 '+mode)
   }
 })
 

@@ -25,9 +25,6 @@
 .ev-group .row {font-weight:650;font-size:var(--label)}
 .ev-group .field input[type=datetime-local],.ev-group .field input[type=date] {padding-inline:10px}
 .ev-group .btn {justify-self:start}
-.ev-color {display:flex;gap:12px;align-items:center;min-height:48px}
-.ev-color input {width:64px;height:40px;border:0;padding:0;cursor:pointer;background:transparent}
-.ev-color output {text-transform:uppercase;letter-spacing:.04em}
 .ev-question {gap:12px;padding-left:17px;border-left:3px solid var(--sun)}
 .ev-question .between {align-items:end}
 .ev-question .between .field {flex:1}
@@ -52,7 +49,7 @@
 .ev-caption strong .ico {margin-top:3px}
 .ev-caption p {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .ev-caption .between {border-top:1px dashed var(--line);padding-top:14px;font-weight:650;font-size:.86rem}
-.ev-phase {padding:5px 12px;border-radius:50px;background:var(--ev-color);color:var(--on-sun)}
+.ev-phase {padding:5px 12px;border-radius:50px;background:var(--sun);color:var(--on-sun)}
 .ev-related {gap:0;justify-items:stretch}
 .ev-related .arrow {justify-content:space-between;text-align:left}
 .ev-save {grid-column:1/-1;position:sticky;bottom:0;z-index:3;display:grid;gap:8px;border-top:1px solid var(--line);background:var(--paper) url(../assets/paper.svg);padding:14px 0 max(16px,env(safe-area-inset-bottom))}

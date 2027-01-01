@@ -1,6 +1,6 @@
 # Test ve performans raporu
 
-**1 Ocak 2027 · Jam Adası 1.0.1**
+**1 Ocak 2027 · Jam Adası 1.0.2**
 Yerel ortam macOS arm64, Node.js 22.23.4, npm 10.9.9, SQLite ve başsız Google Chrome. Yalnız sentetik kayıtlar kullanıldı. Gerçek kullanıcı veritabanına ve kurumsal hizmetlere istek yapılmadı.
 
 | Denetim | Sonuç |
@@ -56,15 +56,13 @@ EVIDENCE_DIR=tmp/ekranlar npm run test:e2e
 
 ## Yerel yük ölçümü
 
-Bu değerler 1.0.0 sürümündeki sunucu ölçümünden alınmıştır. 1.0.1 sürümünde sunucu kodu değişmedi.
-
 [Ölçüm aracı](../scripts/performance.ts), aynı makinede bellek içi SQLite ve geçici HTTP sunucusu kullanır. 18 ısınma isteğinden sonra her adımda en fazla 24 istek birlikte çalıştı. Ölçüm, önceden hazırlanmış oturum ve yüklenmiş örnek belge ile başladı. Dosya aktarımı ve parola türetme süreleri dahil edilmedi.
 
 | İşlem | İstek | Ortanca (ms) | %95 (ms) | En uzun (ms) | İstek/sn |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Oturum | 240 | 8,82 | 26,82 | 65,42 | 2.133 |
-| Takvim | 240 | 14,93 | 20,71 | 23,98 | 1.504 |
-| Başvuru | 96 | 12,07 | 32,23 | 40,18 | 1.461 |
-| Oyun teslimi | 96 | 12,56 | 15,26 | 22,14 | 1.836 |
+| Oturum | 240 | 9,12 | 28,68 | 68,12 | 2.039 |
+| Takvim | 240 | 15,97 | 21,44 | 28,86 | 1.411 |
+| Başvuru | 96 | 14,05 | 28,12 | 44,75 | 1.334 |
+| Oyun teslimi | 96 | 12,12 | 15,69 | 16,91 | 1.770 |
 
 48 farklı aday ve 48 farklı takım ikişer kez istek gönderdi. Her grupta 48 kayıt yazıldı ve 48 yinelenen istek HTTP 409 aldı. Veritabanında kalan kayıt sayıları ve yabancı anahtarlar ayrıca doğrulandı. Sonuçlar bu çalışma ortamına aittir. Ağ, kalıcı disk ve antivirüs dâhil gerçek dağıtım kapasitesi için sunucuda yeniden ölçüm gerekir.

@@ -188,14 +188,10 @@ export function render(route) {
           ${select('Başlık yazı tipi','font',fonts,c.font)}
           ${select('Kapak görseli','cover',scenes,c.cover)}
           ${select('Alt bölüm arka planı','background',scenes,c.background)}
-          ${select('Ana sayfa düzeni','layout',layouts,c.layout)}
-          <label class="field">Vurgu rengi
-            <span class="ev-color"><input type="color" name="color" value="${esc(c.color)}">
-            <output>${esc(c.color)}</output></span>
-          </label>
         </div>
-        <p class="muted fine">Etkileşimli harita için hem kapakta hem düzende Ada haritası seç. İki kelimelik bir ad kullan. Her kelime en fazla 8, konum en fazla 31 karakter olmalı. Diğer durumlarda görsel kapak kullanılır.</p>
-        <p class="muted fine">Koyu yazıların okunabilmesi için açık bir vurgu rengi seç.</p>`)}
+        ${select('Ana sayfa düzeni','layout',layouts,c.layout)}
+        <p class="muted fine">Tüm etkinliklerde Jam Adası’nın renk paleti kullanılır.</p>
+        <p class="muted fine">Etkileşimli harita için hem kapakta hem düzende Ada haritası seç. İki kelimelik bir ad kullan. Her kelime en fazla 8, konum en fazla 31 karakter olmalı. Diğer durumlarda görsel kapak kullanılır.</p>`)}
       ${group('Ek sorular ve cevaplar','circle-help',`
         <p class="muted fine">Bu etkinliğin SSS sayfasına en fazla 25 soru ekleyebilirsin.</p>
         <div data-ev-questions class="stack">${c.faq.map(faqRow).join('')}</div>
@@ -286,8 +282,6 @@ export function mount(root,route) {
   function draw(dirty=true) {
     const body=values(form,entry)
     preview.innerHTML=poster(body,body.config)
-    preview.style.setProperty('--ev-color',body.config.color)
-    form.querySelector('output').textContent=body.config.color
     add.disabled=questions.children.length>=25
     if(dirty)form.querySelector('[data-ev-state]').textContent='Kaydedilmemiş değişiklikler'
   }
