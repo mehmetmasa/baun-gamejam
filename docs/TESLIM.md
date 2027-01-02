@@ -8,7 +8,7 @@ Bu belge, Balıkesir Üniversitesi Bilgisayar Mühendisliği İleri İnternet Pr
 | Çalıştırma ve gösterim | [Kurulum](../README.md) · [Örnek kişiler ve akışlar](DEMO.md) · [Sunucu kurulumu](DAGITIM.md) · [Vercel ve ayrı API](VERCEL.md) |
 | Teknik belgeler | [Mimari](MIMARI.md) · [ER diyagramları](ER.md) · [Yetki matrisi](YETKILER.md) · [API](API.md) · [Yedekleme ve kurtarma](YEDEKLEME.md) |
 | Raporlar | [Proje raporu](../output/pdf/Jam-Adasi-Proje-Raporu.pdf) · [Test ve performans](TEST.md) · [Güvenlik ve tehdit analizi](GUVENLIK.md) · [Arayüz standardı](ARAYUZ.md) |
-| Canlı HTTPS adresi | **Bekliyor.** Yayın sonrasında dış ağdan erişilen adres ve kontrol tarihi teslim bilgilerine eklenmeli. |
+| Canlı HTTPS adresi | [Jam Adası](https://d30fvkaaouugk9.cloudfront.net/) · 2 Ocak 2027 tarihinde dış ağdan doğrulandı. [Kapsam ve sınırlar](TEST.md#canlı-değerlendirme) |
 
 ## 01–04 · Kimlik, etkinlik ve başvuru · sayfa 1
 
@@ -84,12 +84,13 @@ Rol panelleri, form yanıtları, boş ve yükleniyor durumları, kritik işlem o
 
 **27 · Git ve canlıya alma.** [Ana dalın geçmişi](https://github.com/mehmetmasa/baun-gamejam/commits/main/) geliştirme ve birleştirme kayıtlarını içerir. [Git dışlama kuralları](../.gitignore) yerel verileri ve sırları kapsam dışı bırakır. Üretim ayarlarıyla gösterim için [değerlendirme kurulumunu](DAGITIM.md) kullanın. `JAM_MODE=evaluation` altında başvurusu açık Jam Adası, yarışması süren Kış Jam’i ve sonuçları açıklanmış 2026 arşivi oluşturulur. [Kurulum testi](../tests/evaluation.test.ts) dokuz ayrı parola ile rol girişlerini denetler. Yönetici ayrıca kurulur. Parolalar özel kanaldan iletilir. Normal üretim kurulumu tek başlangıç etkinliğiyle açılır.
 
-### Canlı teslimden önce
+### Canlı değerlendirme ve gerçek kamp için kalan işler
 
-- [ ] Kalıcı disk, veritabanı, öğrenci e-posta alanları, posta hizmeti, tarayıcı ve API adresleriyle sunucuyu kurun. Gösterim tarihinin başvuru ve teslim pencerelerinde kaldığını kontrol edin.
-- [ ] İnternetten gerçek HTTPS adresini açın. `npm run check:live -- https://kamp.example.org` komutunda örnek adresi gerçek adresle değiştirin. [Kontrol aracı](../scripts/check-live.ts) tarayıcı dosyalarını yerel sürümle karşılaştırır. HTTPS başlıklarını, üç aşamayı ve arşivde yayımlanmış oyun sonuçlarını denetler.
-- [ ] Rol oturumlarını, kurumsal deneme adresine posta teslimini, güncel ClamAV imzalarıyla örnek PDF yüklemeyi, telefonda QR akışını ve ayrı ortamda geri yüklemeyi sınayın. Genel HTTPS kontrolü bu özel adımları kapsamaz.
-- [ ] Doğrulanan canlı adresi, GitHub bağlantısını ve raporları teslim edin. Erişim bilgilerini herkese açık depodan ve raporlardan ayrı tutun.
+- [x] Kalıcı SQLite birimi, 3 etkinlik ve ayrı parolalı hesaplar kuruldu. Uygulama yeniden başlatıldıktan sonra hesaplar ve kayıtlar korundu.
+- [x] `npm run check:live -- https://d30fvkaaouugk9.cloudfront.net` dış ağdan geçti. HTTPS, istemci dosyaları, üç etkinlik aşaması ve arşiv puanları doğrulandı.
+- [x] Sunucuda dokuz örnek hesapla ve yönetici hesabıyla giriş yapıldı. ClamAV ile örnek PDF tarandı. SQLite yedeği ayrı dizine geri yüklendi.
+- [ ] Özel hesap bilgilerini değerlendiriciye güvenli yoldan iletin. Sunum gününde takvimi kontrol edin ve QR akışını fiziksel telefonda sınayın.
+- [ ] Gerçek kamp için ayrı veritabanı, uçtan uca TLS, onaylı öğrenci alanları, kurumun SMTP hizmeti ve ayrı yedekleme ortamı gereklidir.
 
 ## Değerlendirme ve bireysel savunma · sayfa 7
 

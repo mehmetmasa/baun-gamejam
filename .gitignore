@@ -12,6 +12,7 @@ tmp/
 coverage/
 test-results/
 output/arayuz/
+output/Lightsail-Kurulum.md
 playwright-report/
 .DS_Store
 .yedek*/

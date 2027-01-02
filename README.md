@@ -4,9 +4,15 @@ Balıkesir Üniversitesi Bilgisayar Mühendisliği · İleri İnternet Programla
 
 Jam Adası, bir oyun geliştirme kampını başvurudan sonuçların açıklanmasına kadar yönetir. Öğrenciler atölyelere katılır, takımlarıyla oyun geliştirir ve sürümlerini teslim eder. Jüri oyunları puanlar. Ziyaretçiler arşivden önceki yılların oyunlarını tarayıcıda oynayabilir.
 
-[27 gereksinim ve teslim durumu](docs/TESLIM.md) · [Kurulum](#kurulum) · [Örnek hesaplar](docs/DEMO.md) · [Proje raporu](output/pdf/Jam-Adasi-Proje-Raporu.pdf) · [API](docs/API.md) · [Test sonuçları](docs/TEST.md)
+**[Canlı değerlendirme](https://d30fvkaaouugk9.cloudfront.net/)** · [27 gereksinim ve teslim durumu](docs/TESLIM.md) · [Kurulum](#kurulum) · [Örnek hesaplar](docs/DEMO.md) · [Proje raporu](output/pdf/Jam-Adasi-Proje-Raporu.pdf) · [API](docs/API.md) · [Test sonuçları](docs/TEST.md)
 
 ![Jam Adası ana sayfasında İskele, Atölye, Değirmen ve Amfi duraklarını gösteren etkileşimli kamp haritası](docs/images/jam-adasi.jpg)
+
+## Canlı değerlendirme
+
+[Jam Adası başvuruları](https://d30fvkaaouugk9.cloudfront.net/?event=2027#/) · [Kış Jam’i](https://d30fvkaaouugk9.cloudfront.net/?event=kis#/) · [2026 arşivi](https://d30fvkaaouugk9.cloudfront.net/?event=2026#/)
+
+Genel sayfalar herkese açık. Roller için değerlendiriciye özel olarak verilen hesapları kullanın. Bu ortamda yalnızca örnek kayıt ve belgeler kullanılır. Gerçek kayıt ve dış e-posta teslimi kapalıdır. [Yayın kontrolleri](docs/TEST.md#canlı-değerlendirme)
 
 ## Kurulum
 

@@ -48,6 +48,16 @@ Numaralar dönem projesindeki 24 kritik davranışa karşılık gelir. Aynı sen
 | 23 | Yüklenen HTML5 oyunu çalıştı. Üst belgeye, yerel depolamaya ve oturum API’sine erişemedi. | [Tarayıcı](../tests/submission.e2e.ts) |
 | 24 | Aynı hesaptan eşzamanlı oylar tekilleştirildi. Farklı hesapların oyları korundu. | [Oyunlar](../tests/games.test.ts) |
 
+## Canlı değerlendirme
+
+[Jam Adası](https://d30fvkaaouugk9.cloudfront.net/) 2 Ocak 2027'de dış ağdan kontrol edildi. Uygulama, imza güncelleyici ve Caddy aynı sunucuda çalışıyor. SQLite verileri kalıcı bir disk biriminde. Tarayıcıdan AWS dağıtımına HTTPS, CloudFront'tan Caddy'ye HTTP kullanılıyor. Caddy istekleri CloudFront kaynak ağları ve alan adıyla sınırlandırıyor. Gerçek öğrenci belgeleri bu ortama yüklenmemeli.
+
+- `npm run check:live -- https://d30fvkaaouugk9.cloudfront.net` ile istemci dosyaları, güvenlik başlıkları, veritabanı, etkinlik aşamaları ve arşiv sonuçları doğrulandı.
+- HTTP isteği HTTPS'ye yönlendirildi. Etkinlik seçimi, başlık ve sorgu parametresiyle denendi. Beş oturum isteğinin tamamında `private, no-store` ve `Miss from cloudfront` görüldü. Boş giriş isteği gövde doğrulamasında 422, gerekli istemci başlığı olmadan 403 aldı.
+- Sunucuda yönetici ve dokuz örnek hesap denendi. Güvenli oturum çerezi, çıkış ve başlangıç parolaları kaldırıldıktan sonra yeniden giriş doğrulandı. Sahibi taranmış örnek PDF'yi açabildi, anonim istek 404 aldı. SQLite yedeği ayrı dizine geri yüklendi.
+- Canlı sitede Chrome ile Jam Adası, Kış Jam’i ve 2026 arşivi açıldı. 1470 piksel genişlikte üç kapak da 803 piksel, üst menü 76 piksel yüksekliğindeydi. Gezinme bağlantıları aynı konumda kaldı. Açık ve koyu tema geçişi çalıştı.
+- 30 günlük örnek takvim ilk açılışta başladı. Dış SMTP, gerçek öğrenci kaydı ve fiziksel telefonda QR testi bu doğrulamaya dahil edilmedi.
+
 ## Tarayıcı ve dağıtım
 
 Chrome senaryoları kayıt ve profil, başvuru ve davet, etkinlik oluşturma, eğitim ve QR, albüm, bildirimler, organizasyon, arşiv, jüri ve oylama, teslim ve oyun yalıtımı, ana sayfa ve gece temasını kapsar. Düzen kontrollerinde 320–1920 piksel aralığında örnek ekranlar denendi. [Arayüz standardı](ARAYUZ.md) etkinliklerin kapak ölçülerini, menü hizasını ve tema denetimini açıklar. Tarayıcı testlerini ekran görüntüleriyle yeniden çalıştırmak için proje kökünde şu komutu kullanın.

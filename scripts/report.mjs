@@ -129,7 +129,11 @@ text('Her aday ve takım için bir kayıt oluştu. Yinelenen '+measurements.redu
 kicker('KURULUM VE SINIRLAR',554)
 text('Paket açıldıktan sonra',left,579,14,w,'book')
 text('Node.js 22.23.x ile npm ci ve npm start komutlarını çalıştırın. Tarayıcıda http://127.0.0.1:4173 adresini açın. Örnek hesaplarda yalnız sentetik veri kullanın.',left,604,11,w,'sans',dim)
-text('Dağıtımdan önce',left,663,14,w,'book')
-text('Kaynak kodu github.com/mehmetmasa/baun-gamejam adresindedir. Canlı HTTPS adresi henüz doğrulanmadı. Vercel arayüzü için kalıcı diskli ayrı API gerekir. Docker, kurumsal posta ve dış ağdan erişim hedefte sınanmalıdır. 27 maddenin karşılıkları docs/TESLIM.md içindedir.',left,689,10.8,w,'sans',dim)
+text('Canlı değerlendirme',left,654,14,w,'book')
+const url='https://d30fvkaaouugk9.cloudfront.net'
+text(url,left,679,11.4,w,'sans',sea,{link:url,underline:true})
+text('2 Ocak 2027’de HTTPS, üç etkinlik ve arşiv puanları dış ağdan doğrulandı. Yalnız örnek veriler kullanın. Gerçek kayıt ve dış e-posta teslimi kapalıdır. Teslim ölçütleri docs/TESLIM.md içindedir.',left,701,10.8,w,'sans',dim)
+const repo='https://github.com/mehmetmasa/baun-gamejam'
+text(repo,left,751,10.4,w,'sans',sea,{link:repo,underline:true})
 pdf.end()
 await once(stream,'finish')
